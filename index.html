@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#080d13">
+  <title>RIFT//ARENA — Combat Simulation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <section id="title-screen" class="screen">
+      <div class="backdrop-grid"></div><div class="scanlines"></div>
+      <header class="topbar"><div class="brand"><span class="brand-mark">R</span><span>RIFT<span class="slash">//</span>ARENA</span></div><div class="top-meta"><span class="live-dot"></span> COMBAT SIMULATION <span class="meta-divider">/</span> BUILD 03.27</div></header>
+      <div class="hero">
+        <div class="hero-copy"><div class="eyebrow"><span>01</span> &nbsp;THE FRONTIER IS YOURS</div><h1>ENTER THE<br><span>FIREZONE.</span></h1><p>Old rivalries. New arenas. One rule: <b>stay alive.</b><br>Lock in, pick your mode, and make them remember.</p>
+          <div class="mode-label">SELECT GAME MODE <span>— &nbsp; 3 MODES AVAILABLE</span></div>
+          <div class="mode-grid">
+            <button class="mode-card active" data-mode="dm"><span class="mode-index">01 / SOLO</span><span class="mode-icon">◈</span><strong>DEATHMATCH</strong><small>EVERY OPERATOR FOR THEMSELVES</small><span class="mode-check">✓</span></button>
+            <button class="mode-card" data-mode="tdm"><span class="mode-index">02 / SQUADS</span><span class="mode-icon">◉</span><strong>TEAM DEATHMATCH</strong><small>BLUE VS RED · TEAM SCORE</small><span class="mode-check">✓</span></button>
+            <button class="mode-card" data-mode="ctf"><span class="mode-index">03 / OBJECTIVE</span><span class="mode-icon">⚑</span><strong>CAPTURE THE FLAG</strong><small>TAKE THEIR FLAG. BRING IT HOME.</small><span class="mode-check">✓</span></button>
+          </div>
+          <div class="launch-row"><button id="launch" class="launch-button"><span>DEPLOY TO ARENA</span><b>↗</b></button><div class="deploy-note"><span class="live-dot"></span> SERVER READY <span>·</span> 4 OPERATORS ONLINE</div></div>
+        </div>
+        <div class="hero-art" aria-hidden="true"><div class="art-ring ring-one"></div><div class="art-ring ring-two"></div><div class="art-crosshair">+</div><div class="art-coordinate">SECTOR 07<br>37° 14' 08.2" N</div><div class="art-vertical">COMBAT ZONE / TRAINING GROUNDS</div><div class="art-soldier"><div class="soldier-head"></div><div class="soldier-body"></div><div class="soldier-gun"></div></div><div class="art-caption"><span>ARENA 04</span><b>THE IRONWORKS</b><span>ABANDONED INDUSTRIAL COMPLEX</span></div></div>
+      </div>
+      <footer class="bottom-bar"><div><span class="keycap">W</span><span class="keycap">A</span><span class="keycap">S</span><span class="keycap">D</span><span class="footer-label">MOVE</span><span class="keycap spaced">MOUSE</span><span class="footer-label">AIM</span></div><div>BUILT FOR THE BOLD <span class="slash">//</span> NO RESPAWNS IN REAL LIFE</div></footer>
+    </section>
+    <section id="game-screen" class="screen hidden">
+      <canvas id="game" aria-label="Rift Arena game"></canvas>
+      <div class="game-vignette"></div>
+      <div class="hud-top"><div class="hud-brand"><span class="brand-mark small">R</span> RIFT<span class="slash">//</span>ARENA <span class="hud-sep">/</span><span id="mode-name">DEATHMATCH</span></div><div class="match-clock"><span class="live-dot"></span><span id="clock">05:00</span><small>LIVE MATCH</small></div><button id="pause-btn" class="pause-btn">Ⅱ <span>ESC</span></button></div>
+      <div class="hud-left"><div class="stat-box"><span class="stat-label">HEALTH</span><div class="stat-line"><b id="health">100</b><small>%</small></div><div class="bar"><i id="health-bar"></i></div></div><div class="stat-box armor"><span class="stat-label">ARMOR</span><div class="stat-line"><b id="armor">50</b><small>%</small></div><div class="bar"><i id="armor-bar"></i></div></div></div>
+      <div class="hud-right"><div class="stat-box ammo-box"><span class="stat-label">PULSE RIFLE <span class="weapon-dot">●</span></span><div class="ammo-line"><b id="ammo">30</b><span>/ <i id="reserve">120</i></span></div><small class="weapon-hint">[1] PULSE RIFLE</small></div><div class="frag-counter"><span id="kills">00</span><small>FRAGS</small></div></div>
+      <div id="team-score" class="team-score hidden"><span class="blue">BLUE <b id="blue-score">0</b></span><i>—</i><span class="red">RED <b id="red-score">0</b></span></div>
+      <div id="flag-status" class="flag-status hidden"></div>
+      <div class="center-mark"><span></span><i></i><span></span><b></b><span></span><i></i><span></span></div>
+      <div id="hit-marker" class="hit-marker">×</div><div id="feed" class="feed"></div><div id="damage-flash"></div>
+      <div class="bottom-hud"><div class="location"><span class="location-mark">⌖</span><span><b>IRONWORKS</b><small>SECTOR 07 · LOWER YARD</small></span></div><div class="controls-hint"><kbd>W A S D</kbd> MOVE <kbd>SHIFT</kbd> SPRINT <kbd>SPACE</kbd> JUMP <kbd>CLICK</kbd> FIRE <kbd>R</kbd> RELOAD</div><div class="radar"><canvas id="minimap" width="120" height="120"></canvas><span>N</span></div></div>
+      <div id="overlay" class="overlay hidden"><div class="overlay-card"><div class="eyebrow"><span>RIFT//ARENA</span> &nbsp; MATCH PAUSED</div><h2 id="overlay-title">PAUSED</h2><p id="overlay-sub">Catch your breath, operator.</p><div class="overlay-actions"><button id="resume">RESUME MATCH <b>↗</b></button><button id="restart">REDEPLOY <b>↻</b></button><button id="quit">RETURN TO LOBBY <b>⌂</b></button></div><div class="overlay-score" id="overlay-score"></div></div></div>
+      <div id="toast" class="toast"></div>
+      <div class="mobile-controls"><div class="touch-stick" id="stick"><div></div></div><button id="touch-fire">FIRE</button><button id="touch-jump">↑</button></div>
+    </section>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
