@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#090b0d" />
+  <title>Midnight Midway — Co-op Survival</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.166.1/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <div id="game-shell">
+    <canvas id="world" aria-label="3D haunted carnival game"></canvas>
+    <div class="vignette"></div>
+    <div class="film-grain"></div>
+
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">M</span><span>MIDNIGHT <b>MIDWAY</b></span><i>CO-OP SURVIVAL</i></div>
+      <div class="top-right"><span class="live-dot"></span><span id="status-label">NIGHT SHIFT // 01:13 AM</span><span class="divider"></span><span class="top-players"><span class="mini-avatar">Y</span><span class="mini-avatar ally">R</span><span class="mini-avatar ally">J</span><span>3 IN SQUAD</span></span></div>
+    </header>
+
+    <section id="intro" class="intro-screen">
+      <div class="intro-copy">
+        <div class="eyebrow"><span></span> BLACKWATER COUNTY • 1987</div>
+        <h1>THE LAST<br><em>SHOW</em></h1>
+        <p class="intro-desc">The lights came back on. <strong>They did too.</strong><br>Hold the midway with your squad until sunrise.</p>
+        <div class="intro-actions">
+          <button id="play-button" class="play-button"><span>ENTER THE MIDWAY</span><b>→</b></button>
+          <div class="key-hint">NO ONE GETS OUT ALONE <span>✳</span></div>
+        </div>
+      </div>
+      <aside class="briefing-card">
+        <div class="briefing-head"><span>FIELD REPORT</span><span>REC. 0041</span></div>
+        <div class="briefing-title">THE CARNIVAL<br>ISN'T EMPTY.</div>
+        <div class="report-line"><span>THREAT</span><b class="threat">UNDEAD // RISING</b></div>
+        <div class="report-line"><span>OBJECTIVE</span><b>SURVIVE THE WAVES</b></div>
+        <div class="report-line"><span>SUPPORT</span><b>2 RANGERS ON SITE</b></div>
+        <div class="briefing-foot"><span class="signal-bars"><i></i><i></i><i></i><i></i></span> RADIO SIGNAL: WEAK</div>
+      </aside>
+      <div class="intro-bottom"><span>WAVE <b>01</b></span><span class="bottom-line"></span><span>BLACKWATER AMUSEMENTS <b>EST. 1924</b></span><span class="bottom-coords">34° 05' 12.8" N &nbsp; 118° 14' 31.2" W</span></div>
+    </section>
+
+    <section id="hud" class="hud hidden" aria-live="polite">
+      <div class="mission"><div class="mission-overline"><span class="live-dot"></span> SURVIVE THE NIGHT</div><div class="wave-row"><span class="wave-num" id="wave-number">01</span><div><div class="wave-label">WAVE</div><div id="wave-status" class="wave-status">THEY'RE COMING</div></div></div><div class="wave-progress"><span id="wave-progress"></span></div><div id="enemy-count" class="enemy-count">HOSTILES <b>06</b> REMAINING</div></div>
+      <div class="crosshair"><i></i><i></i><i></i><i></i><span></span></div>
+      <div class="hit-marker" id="hit-marker">×</div>
+      <div class="interaction hidden" id="interaction"><span class="interact-key">E</span><span id="interaction-text">MYSTERY BOX</span></div>
+      <div id="toast" class="toast"></div>
+      <div class="team-panel"><div class="team-header"><span>SQUAD // 03</span><span class="team-signal">● CONNECTED</span></div><div class="team-member"><span class="portrait you">Y</span><span class="member-name">YOU <i>POINT</i></span><span class="member-health"><i id="health-bar"></i></span><b id="health-value">100</b></div><div class="team-member"><span class="portrait ranger">R</span><span class="member-name">RANGER <i>ASSAULT</i></span><span class="member-health"><i class="ally-health"></i></span><b>100</b></div><div class="team-member"><span class="portrait ranger second">J</span><span class="member-name">JUNO <i>MEDIC</i></span><span class="member-health"><i class="ally-health"></i></span><b>100</b></div></div>
+      <div class="bottom-hud"><div class="score-block"><span>TEAM SCORE</span><b id="score-value">000000</b></div><div class="ammo-block"><span id="weapon-name">SERVICE REVOLVER <i>•</i> M1917</span><div><b id="ammo-current">012</b><span class="ammo-slash">/</span><span id="ammo-reserve">072</span></div></div><div class="reload-note" id="reload-note">[ R ] RELOAD</div></div>
+      <div class="controls-note"><kbd>W A S D</kbd> MOVE <kbd>SHIFT</kbd> SPRINT <kbd>R</kbd> RELOAD <kbd>E</kbd> INTERACT</div>
+      <div id="damage-flash" class="damage-flash"></div>
+    </section>
+
+    <section id="pause-screen" class="modal-screen hidden"><div class="modal-card"><div class="eyebrow">BLACKWATER COUNTY // NIGHT 01</div><h2>TAKE A<br><em>BREATHER.</em></h2><p>THE MIDWAY IS STILL OUT THERE.</p><button id="resume-button" class="play-button"><span>BACK TO THE FIGHT</span><b>→</b></button><div class="pause-controls">WASD TO MOVE <span>•</span> MOUSE TO AIM <span>•</span> CLICK TO FIRE</div></div></section>
+      <section id="gameover" class="modal-screen hidden"><div class="modal-card gameover-card"><div class="eyebrow">SQUAD WIPED // BLACKWATER COUNTY</div><h2>THE SHOW<br><em>IS OVER.</em></h2><p id="final-score">YOUR SQUAD HELD OUT FOR 0 WAVES.</p><button id="restart-button" class="play-button"><span>RUN IT BACK</span><b>↻</b></button></div></section>
+
+    <div class="touch-controls" id="touch-controls"><div class="touch-stick" id="touch-stick"><div class="stick-knob"></div><span>MOVE</span></div><button class="touch-action reload-touch" id="touch-reload">↻<small>RELOAD</small></button><button class="touch-action fire-touch" id="touch-fire">FIRE</button><button class="touch-action sprint-touch" id="touch-sprint">RUN</button></div>
+    <div class="start-tip" id="start-tip">CLICK TO LOCK AIM <span>ESC TO PAUSE</span></div>
+  </div>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
