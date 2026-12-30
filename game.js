@@ -10,8 +10,8 @@ import { makeGun, makeZombie, zombieFlashMat, makeAlly } from './entities.js';
 const canvas=document.querySelector('#world');
 const isCoarse=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints||0)>0;
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x060a0e);
-scene.fog=new THREE.FogExp2(0x0b1318,.0135);
+scene.background=new THREE.Color(0x030506);
+scene.fog=new THREE.FogExp2(0x070c0e,.021);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.07,170);
 camera.rotation.order='YXZ';camera.position.set(0,1.72,5.5);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!isCoarse,powerPreference:'high-performance'});
@@ -20,7 +20,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio||1,DPR_CAP));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.22;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 scene.add(camera);
 
 const world=createWorld(scene);
@@ -30,7 +30,7 @@ try{
   composer.setPixelRatio(Math.min(devicePixelRatio||1,DPR_CAP));
   composer.setSize(innerWidth,innerHeight);
   composer.addPass(new RenderPass(scene,camera));
-  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.5,.55,.62);
+  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.42,.62,.68);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }catch(e){ console.warn('Post-processing unavailable',e); composer=null; }
@@ -86,7 +86,7 @@ function syncSettingsUi(){
 }
 function applySettings(){
   camera.fov=settings.fov;camera.updateProjectionMatrix();
-  renderer.toneMappingExposure=1.22*(settings.brightness/100);
+  renderer.toneMappingExposure=1.08*(settings.brightness/100);
   setMasterVolume(settings.volume/100);
   touchControls.style.setProperty('--touch-scale',settings.buttonScale/100);
   touchControls.style.setProperty('--touch-opacity',settings.buttonOpacity/100);
@@ -395,9 +395,7 @@ function requestLock(){
 }
 function pauseGame(){
   if(!state.started||state.over||state.paused) return;
-  state.paused=true;fireHeld=false;touchSprint=false;
-  $('touch-sprint')?.classList.remove('on');
-  resetMoveTouch();lookTouchId=null;dragId=null;
+  state.paused=true;resetTouchInput();dragId=null;
   pauseScreen.classList.remove('hidden');document.exitPointerLock?.();syncUi();
 }
 function resumeGame(){
@@ -407,9 +405,7 @@ function resumeGame(){
 }
 function gameOver(){
   if(state.over) return;
-  state.over=true;state.paused=true;fireHeld=false;touchSprint=false;
-  $('touch-sprint')?.classList.remove('on');
-  resetMoveTouch();lookTouchId=null;dragId=null;document.exitPointerLock?.();
+  state.over=true;state.paused=true;resetTouchInput();dragId=null;document.exitPointerLock?.();
   $('final-score').textContent=`YOUR SQUAD HELD OUT FOR ${state.wave} ROUND${state.wave===1?'':'S'} • ${String(state.score).padStart(6,'0')} POINTS`;
   gameover.classList.remove('hidden');syncUi();
 }
@@ -491,28 +487,41 @@ document.addEventListener('mousedown',e=>{
   if(e.button===0&&state.locked&&state.started&&!state.paused&&!state.over){fireHeld=true;fire();}
 });
 document.addEventListener('mouseup',e=>{if(e.button===0) fireHeld=false;});
-window.addEventListener('blur',()=>{
-  fireHeld=false;touchSprint=false;$('touch-sprint')?.classList.remove('on');
-  resetMoveTouch();lookTouchId=null;dragId=null;
-});
+window.addEventListener('blur',()=>{resetTouchInput();dragId=null;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){resetTouchInput();dragId=null;}});
 
-// Touch look & dynamic move zone; desktop mouse uses pointer lock or drag-to-look.
+// ── Multi-touch input ──────────────────────────────────────
+// Every finger gets its own slot, so moving, looking, sprinting and firing can all happen at once.
 let dragId=null,dragX=0,dragY=0,dragDist=0;
-let lookTouchId=null,lookX=0,lookY=0,moveTouchId=null,moveOX=0,moveOY=0,moveRadius=54;
+let moveOX=0,moveOY=0,moveRadius=54;
+const activeTouches=new Map();
+const ACTION_ROLES={'touch-fire':'fire','touch-sprint':'sprint','touch-reload':'reload','touch-use':'use'};
 const moveIndicator=$('move-indicator'),moveKnob=moveIndicator?.querySelector('.move-touch-knob');
+const sprintBtn=$('touch-sprint');
 function resetMoveTouch(){
-  touchMove.x=0;touchMove.y=0;moveTouchId=null;
+  touchMove.x=0;touchMove.y=0;
   if(moveKnob) moveKnob.style.transform='translate(0,0)';
   moveIndicator?.classList.remove('on');
 }
+function releaseTouchAction(role,btn){
+  if(role==='fire') fireHeld=false;
+  else if(role==='sprint'){touchSprint=false;sprintBtn?.classList.remove('on');}
+  btn?.classList.remove('pressed');
+}
+function resetTouchInput(){
+  for(const info of activeTouches.values()){if(info.btn) info.btn.classList.remove('pressed');}
+  activeTouches.clear();
+  fireHeld=false;touchSprint=false;
+  sprintBtn?.classList.remove('on');
+  resetMoveTouch();
+  for(const btn of layoutButtons) btn.classList.remove('pressed');
+}
 function startMoveTouch(e){
-  if(moveTouchId!==null) return;
-  moveTouchId=e.pointerId;moveOX=e.clientX;moveOY=e.clientY;
+  moveOX=e.clientX;moveOY=e.clientY;
   moveRadius=Math.max(42,Math.min(innerWidth,innerHeight)*.14);
   if(moveIndicator){moveIndicator.style.left=e.clientX+'px';moveIndicator.style.top=e.clientY+'px';moveIndicator.classList.add('on');}
   if(moveKnob) moveKnob.style.transform='translate(0,0)';
-  touchMove.x=0;touchMove.y=0;markLooked();
-  try{canvas.setPointerCapture(e.pointerId);}catch{}
+  touchMove.x=0;touchMove.y=0;
 }
 function updateMoveTouch(e){
   let dx=e.clientX-moveOX,dy=e.clientY-moveOY;
@@ -521,47 +530,83 @@ function updateMoveTouch(e){
   touchMove.x=dx/moveRadius;touchMove.y=dy/moveRadius;
   if(moveKnob) moveKnob.style.transform=`translate(${dx}px,${dy}px)`;
 }
+function touchRoleActive(role){
+  for(const info of activeTouches.values()) if(info.role===role) return true;
+  return false;
+}
+function onTouchPointerDown(e){
+  if(e.pointerType!=='touch') return;
+  if(!state.started||state.paused||state.over||layoutEditing) return;
+  const target=e.target instanceof Element?e.target:null;
+  const actionBtn=target?.closest('.touch-action');
+  if(actionBtn){
+    if(!touchControls.classList.contains('active')||actionBtn.classList.contains('hidden')) return;
+    const role=ACTION_ROLES[actionBtn.id];if(!role) return;
+    e.preventDefault();e.stopPropagation();
+    if(touchRoleActive(role)) return;
+    activeTouches.set(e.pointerId,{role,btn:actionBtn});
+    actionBtn.classList.add('pressed');
+    if(role==='fire'){ensureAudio();fireHeld=true;fire();}
+    else if(role==='sprint'){touchSprint=true;sprintBtn.classList.add('on');}
+    else if(role==='reload'){ensureAudio();startReload();}
+    else if(role==='use'){interact();}
+    return;
+  }
+  if(target!==canvas) return;
+  const leftSide=e.clientX<innerWidth*.5;
+  if(leftSide){
+    e.preventDefault();e.stopPropagation();
+    if(touchRoleActive('move')) return;
+    activeTouches.set(e.pointerId,{role:'move'});
+    startMoveTouch(e);markLooked();
+    return;
+  }
+  e.preventDefault();e.stopPropagation();
+  if(touchRoleActive('look')) return;
+  activeTouches.set(e.pointerId,{role:'look',x:e.clientX,y:e.clientY});
+  markLooked();
+}
+function onTouchPointerMove(e){
+  if(e.pointerType!=='touch') return;
+  const info=activeTouches.get(e.pointerId);if(!info||state.paused||state.over) return;
+  if(info.role==='move'){
+    updateMoveTouch(e);e.preventDefault();
+  } else if(info.role==='look'){
+    const dx=e.clientX-info.x,dy=e.clientY-info.y;info.x=e.clientX;info.y=e.clientY;
+    applyLook(dx,dy,.0048*settings.touchSens);markLooked();e.preventDefault();
+  }
+}
+function onTouchPointerEnd(e){
+  const info=activeTouches.get(e.pointerId);if(!info) return;
+  activeTouches.delete(e.pointerId);
+  if(info.role==='move') resetMoveTouch();
+  else if(info.role==='look'){/* release look only; fire/move on other fingers stay live */}
+  else releaseTouchAction(info.role,info.btn);
+  if(e.cancelable) e.preventDefault();
+}
+window.addEventListener('pointerdown',onTouchPointerDown,{capture:true,passive:false});
+window.addEventListener('pointermove',onTouchPointerMove,{capture:true,passive:false});
+window.addEventListener('pointerup',onTouchPointerEnd,{capture:true,passive:false});
+window.addEventListener('pointercancel',onTouchPointerEnd,{capture:true,passive:false});
+
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
-  if(!state.started||state.paused||state.over) return;
-  if(e.pointerType==='touch'){
-    if(e.clientX<innerWidth*.5){
-      if(moveTouchId!==null) return;
-      startMoveTouch(e);e.preventDefault();return;
-    }
-    if(lookTouchId!==null) return;
-    lookTouchId=e.pointerId;lookX=e.clientX;lookY=e.clientY;
-    try{canvas.setPointerCapture(e.pointerId);}catch{}
-    markLooked();e.preventDefault();
-  } else if(e.button===0&&!state.locked){
+  if(e.pointerType==='touch'||!state.started||state.paused||state.over) return;
+  if(e.button===0&&!state.locked){
     dragId=e.pointerId;dragX=e.clientX;dragY=e.clientY;dragDist=0;
     try{canvas.setPointerCapture(e.pointerId);}catch{}
     e.preventDefault();
   }
 });
 canvas.addEventListener('pointermove',e=>{
-  if(e.pointerType==='touch'){
-    if(e.pointerId===moveTouchId){updateMoveTouch(e);e.preventDefault();}
-    else if(e.pointerId===lookTouchId){
-      const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;
-      applyLook(dx,dy,.0048*settings.touchSens);markLooked();e.preventDefault();
-    }
-    return;
-  }
-  if(e.pointerId===dragId){
-    const dx=e.clientX-dragX,dy=e.clientY-dragY;dragX=e.clientX;dragY=e.clientY;
-    dragDist+=Math.abs(dx)+Math.abs(dy);
-    if(dragDist>3) applyLook(dx,dy,.0032*settings.mouseSens);
-    e.preventDefault();
-  }
+  if(e.pointerType==='touch'||e.pointerId!==dragId) return;
+  const dx=e.clientX-dragX,dy=e.clientY-dragY;dragX=e.clientX;dragY=e.clientY;
+  dragDist+=Math.abs(dx)+Math.abs(dy);
+  if(dragDist>3) applyLook(dx,dy,.0032*settings.mouseSens);
+  e.preventDefault();
 });
 function endCanvasPointer(e){
-  if(e.pointerType==='touch'){
-    if(e.pointerId===moveTouchId) resetMoveTouch();
-    else if(e.pointerId===lookTouchId) lookTouchId=null;
-    return;
-  }
-  if(e.pointerId!==dragId) return;
+  if(e.pointerType==='touch'||e.pointerId!==dragId) return;
   dragId=null;
   if(e.type==='pointerup'&&dragDist<8&&state.started&&!state.paused&&!state.over){
     if(pointerLockFailed||isCoarse) fire();
@@ -591,22 +636,28 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space') fireHeld=false;});
 
+// Mouse/pen fallback for on-screen buttons (touch is routed through the multi-touch manager above).
 function bindHold(el,down,up){
   if(!el) return;
   el.addEventListener('pointerdown',e=>{
+    if(e.pointerType==='touch'||layoutEditing) return;
     e.preventDefault();e.stopPropagation();
-    if(layoutEditing) return;
     try{el.setPointerCapture(e.pointerId);}catch{}
-    down();
+    el.classList.add('pressed');down();
   });
-  const end=e=>{if(e)e.preventDefault();up();};
-  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',()=>up());
+  const end=e=>{if(e&&e.pointerType==='touch') return;if(e)e.preventDefault();el.classList.remove('pressed');up();};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',end);
 }
 bindHold($('touch-fire'),()=>{ensureAudio();fireHeld=true;fire();},()=>{fireHeld=false;});
-$('touch-reload')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(layoutEditing) return;ensureAudio();startReload();});
-const sprintBtn=$('touch-sprint');
+$('touch-reload')?.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||layoutEditing) return;
+  e.preventDefault();e.stopPropagation();ensureAudio();startReload();
+});
 bindHold(sprintBtn,()=>{touchSprint=true;sprintBtn.classList.add('on');},()=>{touchSprint=false;sprintBtn.classList.remove('on');});
-$('touch-use')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(layoutEditing) return;interact();});
+$('touch-use')?.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'||layoutEditing) return;
+  e.preventDefault();e.stopPropagation();interact();
+});
 
 // ── Simulation ──────────────────────────────────────────────
 const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_mv=new THREE.Vector3();
