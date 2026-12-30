@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
-import { ensureAudio, sfx } from './audio.js';
+import { ensureAudio, sfx, setMasterVolume } from './audio.js';
 import { makeGun, makeZombie, zombieFlashMat, makeAlly } from './entities.js';
 
 const canvas=document.querySelector('#world');
@@ -36,7 +36,7 @@ try{
 }catch(e){ console.warn('Post-processing unavailable',e); composer=null; }
 
 const $=id=>document.getElementById(id);
-const intro=$('intro'),hud=$('hud'),pauseScreen=$('pause-screen'),gameover=$('gameover');
+const intro=$('intro'),hud=$('hud'),pauseScreen=$('pause-screen'),gameover=$('gameover'),touchControls=$('touch-controls');
 const CHEST_POS=new THREE.Vector3(-8,0,8), BARRICADE_POS=new THREE.Vector3(0,0,11.2);
 const state={started:false,paused:false,over:false,locked:false,wave:0,score:0,rangerPoints:0,junoPoints:0,health:100,ammo:12,reserve:81,kills:0,shots:0,reloading:false,reloadTime:0,elapsed:0,spawnClock:0,spawnLeft:0,waveTotal:0,invulnerable:0,boxOwned:false,weaponLevel:0,waveBreak:0,brutes:0,looked:false};
 let yaw=0,pitch=0,fireHeld=false,fireCooldown=0,recoil=0,shotFlash=0,drumSpin=0,camShake=0,moveBob=0,lastToast=0,pointerLockFailed=false,hitTimer=0,crossHitTimer=0,crossFireTimer=0;
@@ -44,6 +44,100 @@ const keys={};const touchMove={x:0,y:0};let touchSprint=false;
 const player={pos:new THREE.Vector3(0,0,5.5),moving:false,sprinting:false};
 const zombies=[];const clock=new THREE.Clock();
 const raycaster=new THREE.Raycaster();raycaster.far=70;
+
+// ── Settings, layout persistence & pause menu ───────────────
+const SETTINGS_KEY='mm_settings_v1',LAYOUT_KEY='mm_control_layout_v1';
+const DEFAULT_SETTINGS={touchSens:1,mouseSens:1,invertY:false,fov:75,brightness:100,shake:100,volume:100,buttonScale:100,buttonOpacity:90};
+const numSetting=(v,lo,hi,def)=>typeof v==='number'&&Number.isFinite(v)?Math.min(hi,Math.max(lo,v)):def;
+let settings={...DEFAULT_SETTINGS};
+try{
+  const raw=JSON.parse(localStorage.getItem(SETTINGS_KEY)||'{}')||{};
+  settings={
+    touchSens:numSetting(raw.touchSens,.3,2,1),
+    mouseSens:numSetting(raw.mouseSens,.3,2,1),
+    invertY:!!raw.invertY,
+    fov:numSetting(raw.fov,60,95,75),
+    brightness:numSetting(raw.brightness,70,140,100),
+    shake:numSetting(raw.shake,0,100,100),
+    volume:numSetting(raw.volume,0,100,100),
+    buttonScale:numSetting(raw.buttonScale,80,130,100),
+    buttonOpacity:numSetting(raw.buttonOpacity,40,100,90)
+  };
+}catch{}
+let savedLayout={};
+try{const raw=JSON.parse(localStorage.getItem(LAYOUT_KEY)||'{}');if(raw&&typeof raw==='object') savedLayout=raw;}catch{}
+const rangeSpecs=[
+  {id:'set-touch-sens',out:'out-touch-sens',key:'touchSens',mul:100,fmt:v=>v.toFixed(2)+'×'},
+  {id:'set-mouse-sens',out:'out-mouse-sens',key:'mouseSens',mul:100,fmt:v=>v.toFixed(2)+'×'},
+  {id:'set-fov',out:'out-fov',key:'fov',mul:1,fmt:v=>Math.round(v)+'°'},
+  {id:'set-brightness',out:'out-brightness',key:'brightness',mul:1,fmt:v=>Math.round(v)+'%'},
+  {id:'set-shake',out:'out-shake',key:'shake',mul:1,fmt:v=>Math.round(v)+'%'},
+  {id:'set-volume',out:'out-volume',key:'volume',mul:1,fmt:v=>Math.round(v)+'%'},
+  {id:'set-btn-scale',out:'out-btn-scale',key:'buttonScale',mul:1,fmt:v=>Math.round(v)+'%'},
+  {id:'set-btn-opacity',out:'out-btn-opacity',key:'buttonOpacity',mul:1,fmt:v=>Math.round(v)+'%'}
+];
+function syncSettingsUi(){
+  for(const spec of rangeSpecs){
+    const el=$(spec.id),out=$(spec.out);if(!el) continue;
+    el.value=Math.round(settings[spec.key]*spec.mul);
+    if(out) out.textContent=spec.fmt(settings[spec.key]);
+  }
+  const inv=$('set-invert');if(inv) inv.checked=!!settings.invertY;
+}
+function applySettings(){
+  camera.fov=settings.fov;camera.updateProjectionMatrix();
+  renderer.toneMappingExposure=1.22*(settings.brightness/100);
+  setMasterVolume(settings.volume/100);
+  touchControls.style.setProperty('--touch-scale',settings.buttonScale/100);
+  touchControls.style.setProperty('--touch-opacity',settings.buttonOpacity/100);
+  syncSettingsUi();
+}
+function saveSettings(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify(settings));}catch{}}
+const layoutButtons=[...document.querySelectorAll('.touch-action')];
+let layoutEditing=false,layoutDrag=null;
+function placeButton(btn,x,y){
+  btn.style.left=x+'%';btn.style.top=y+'%';btn.style.right='auto';btn.style.bottom='auto';btn.style.transform='translate(-50%,-50%)';
+}
+function applySavedLayout(){
+  for(const btn of layoutButtons){
+    const p=savedLayout[btn.id];
+    if(p&&Number.isFinite(p.x)&&Number.isFinite(p.y)) placeButton(btn,p.x,p.y);
+  }
+}
+function saveLayout(){try{localStorage.setItem(LAYOUT_KEY,JSON.stringify(savedLayout));}catch{}}
+function resetLayout(){
+  savedLayout={};
+  try{localStorage.removeItem(LAYOUT_KEY);}catch{}
+  for(const btn of layoutButtons){btn.style.left=btn.style.top=btn.style.right=btn.style.bottom=btn.style.transform='';}
+}
+function enterLayoutEditing(){
+  if(layoutEditing) return;
+  layoutEditing=true;
+  pauseScreen.classList.add('hidden');
+  $('layout-overlay').classList.remove('hidden');
+  $('layout-toolbar').classList.remove('hidden');
+  touchControls.classList.add('layout-editing');
+  document.body.classList.add('layout-editing');
+}
+function exitLayoutEditing(){
+  if(!layoutEditing) return;
+  layoutEditing=false;layoutDrag=null;
+  saveLayout();
+  $('layout-overlay').classList.add('hidden');
+  $('layout-toolbar').classList.add('hidden');
+  touchControls.classList.remove('layout-editing');
+  document.body.classList.remove('layout-editing');
+  pauseScreen.classList.remove('hidden');
+  selectPauseTab('controls');
+}
+function startLayoutDrag(e,btn){
+  if(!layoutEditing) return;
+  e.preventDefault();e.stopImmediatePropagation();
+  const r=btn.getBoundingClientRect();
+  layoutDrag={pointerId:e.pointerId,btn,offX:e.clientX-(r.left+r.width/2),offY:e.clientY-(r.top+r.height/2),w:r.width,h:r.height};
+  btn.classList.add('dragging');
+  try{btn.setPointerCapture(e.pointerId);}catch{}
+}
 
 const {gun,gunRoot,drum,hammer,muzzleFlash,muzzleLight,muzzleLocal,steel}=makeGun(camera,world.FLASH);
 const handLight=new THREE.PointLight(0xb9cde6,7,7,2);handLight.position.set(.15,.25,.15);camera.add(handLight);
@@ -301,21 +395,28 @@ function requestLock(){
 }
 function pauseGame(){
   if(!state.started||state.over||state.paused) return;
-  state.paused=true;fireHeld=false;pauseScreen.classList.remove('hidden');document.exitPointerLock?.();syncUi();
+  state.paused=true;fireHeld=false;touchSprint=false;
+  $('touch-sprint')?.classList.remove('on');
+  resetMoveTouch();lookTouchId=null;dragId=null;
+  pauseScreen.classList.remove('hidden');document.exitPointerLock?.();syncUi();
 }
 function resumeGame(){
   if(!state.started||state.over) return;
+  if(layoutEditing) exitLayoutEditing();
   state.paused=false;pauseScreen.classList.add('hidden');ensureAudio();if(!isCoarse) requestLock();syncUi();
 }
 function gameOver(){
   if(state.over) return;
-  state.over=true;state.paused=true;fireHeld=false;document.exitPointerLock?.();
+  state.over=true;state.paused=true;fireHeld=false;touchSprint=false;
+  $('touch-sprint')?.classList.remove('on');
+  resetMoveTouch();lookTouchId=null;dragId=null;document.exitPointerLock?.();
   $('final-score').textContent=`YOUR SQUAD HELD OUT FOR ${state.wave} ROUND${state.wave===1?'':'S'} • ${String(state.score).padStart(6,'0')} POINTS`;
   gameover.classList.remove('hidden');syncUi();
 }
 function syncUi(){
   const playing=state.started&&!state.paused&&!state.over;
-  $('touch-controls').classList.toggle('active',playing&&(isCoarse||innerWidth<=800));
+  $('pause-button').classList.toggle('hidden',!playing);
+  touchControls.classList.toggle('active',playing&&(isCoarse||innerWidth<=800));
   const mobileHint=playing&&!state.looked&&(isCoarse||innerWidth<=800);
   if(mobileHint) $('look-hint').classList.remove('hidden','fade'); else $('look-hint').classList.add('hidden');
   $('start-tip').classList.toggle('hidden',!(playing&&!state.locked&&!isCoarse&&innerWidth>800));
@@ -326,9 +427,50 @@ function syncUi(){
 $('play-button').addEventListener('click',()=>{ensureAudio();startGame();});
 $('resume-button').addEventListener('click',resumeGame);
 $('restart-button').addEventListener('click',()=>location.reload());
+$('pause-button').addEventListener('click',e=>{e.stopPropagation();pauseGame();});
+
+const pauseTabs=[...document.querySelectorAll('.pause-tab')];
+function selectPauseTab(tab){
+  for(const b of pauseTabs){const on=b.dataset.tab===tab;b.classList.toggle('active',on);b.setAttribute('aria-selected',on?'true':'false');}
+  $('pane-settings').classList.toggle('hidden',tab!=='settings');
+  $('pane-controls').classList.toggle('hidden',tab!=='controls');
+}
+for(const b of pauseTabs) b.addEventListener('click',()=>selectPauseTab(b.dataset.tab));
+for(const spec of rangeSpecs){
+  const el=$(spec.id);if(!el) continue;
+  el.addEventListener('input',()=>{settings[spec.key]=Number(el.value)/spec.mul;applySettings();saveSettings();});
+}
+$('set-invert')?.addEventListener('change',e=>{settings.invertY=e.target.checked;applySettings();saveSettings();});
+$('reset-settings-button')?.addEventListener('click',()=>{settings={...DEFAULT_SETTINGS};applySettings();saveSettings();});
+$('move-controls-button')?.addEventListener('click',enterLayoutEditing);
+$('reset-layout-button')?.addEventListener('click',resetLayout);
+$('layout-reset')?.addEventListener('click',resetLayout);
+$('layout-done')?.addEventListener('click',exitLayoutEditing);
+$('pause-controls-note').innerHTML=isCoarse?'LEFT SIDE MOVE <span>•</span> RIGHT SIDE LOOK <span>•</span> FIRE BUTTON':'WASD TO MOVE <span>•</span> MOUSE / DRAG TO AIM <span>•</span> CLICK TO FIRE <span>•</span> ESC TO PAUSE';
+
+for(const btn of layoutButtons) btn.addEventListener('pointerdown',e=>startLayoutDrag(e,btn),true);
+window.addEventListener('pointermove',e=>{
+  if(!layoutEditing||!layoutDrag||e.pointerId!==layoutDrag.pointerId) return;
+  e.preventDefault();
+  const {btn,offX,offY,w,h}=layoutDrag;
+  const cx=THREE.MathUtils.clamp(e.clientX-offX,w/2+6,innerWidth-w/2-6);
+  const cy=THREE.MathUtils.clamp(e.clientY-offY,h/2+6,innerHeight-h/2-6);
+  const x=cx/innerWidth*100,y=cy/innerHeight*100;
+  placeButton(btn,x,y);
+  savedLayout[btn.id]={x:+x.toFixed(2),y:+y.toFixed(2)};
+},{passive:false});
+const endLayoutDrag=e=>{
+  if(!layoutDrag||e.pointerId!==layoutDrag.pointerId) return;
+  layoutDrag.btn.classList.remove('dragging');layoutDrag=null;saveLayout();
+};
+window.addEventListener('pointerup',endLayoutDrag);
+window.addEventListener('pointercancel',endLayoutDrag);
+
+applySettings();
+applySavedLayout();
 
 function applyLook(dx,dy,sens){
-  yaw-=dx*sens;pitch-=dy*sens;pitch=THREE.MathUtils.clamp(pitch,-1.15,1.12);
+  yaw-=dx*sens;pitch-=dy*sens*(settings.invertY?-1:1);pitch=THREE.MathUtils.clamp(pitch,-1.15,1.12);
 }
 function markLooked(){
   if(state.looked) return;
@@ -344,20 +486,49 @@ document.addEventListener('pointerlockchange',()=>{
   else syncUi();
 });
 document.addEventListener('pointerlockerror',()=>{pointerLockFailed=true;syncUi();});
-document.addEventListener('mousemove',e=>{if(state.locked&&!state.paused&&!state.over) applyLook(e.movementX,e.movementY,.0022);});
+document.addEventListener('mousemove',e=>{if(state.locked&&!state.paused&&!state.over) applyLook(e.movementX,e.movementY,.0022*settings.mouseSens);});
 document.addEventListener('mousedown',e=>{
   if(e.button===0&&state.locked&&state.started&&!state.paused&&!state.over){fireHeld=true;fire();}
 });
 document.addEventListener('mouseup',e=>{if(e.button===0) fireHeld=false;});
-window.addEventListener('blur',()=>{fireHeld=false;touchSprint=false;});
+window.addEventListener('blur',()=>{
+  fireHeld=false;touchSprint=false;$('touch-sprint')?.classList.remove('on');
+  resetMoveTouch();lookTouchId=null;dragId=null;
+});
 
-// Pointer/touch look: locked mouse uses movement events; otherwise drag to look, tap/click to fire.
+// Touch look & dynamic move zone; desktop mouse uses pointer lock or drag-to-look.
 let dragId=null,dragX=0,dragY=0,dragDist=0;
-let lookTouchId=null,lookX=0,lookY=0;
+let lookTouchId=null,lookX=0,lookY=0,moveTouchId=null,moveOX=0,moveOY=0,moveRadius=54;
+const moveIndicator=$('move-indicator'),moveKnob=moveIndicator?.querySelector('.move-touch-knob');
+function resetMoveTouch(){
+  touchMove.x=0;touchMove.y=0;moveTouchId=null;
+  if(moveKnob) moveKnob.style.transform='translate(0,0)';
+  moveIndicator?.classList.remove('on');
+}
+function startMoveTouch(e){
+  if(moveTouchId!==null) return;
+  moveTouchId=e.pointerId;moveOX=e.clientX;moveOY=e.clientY;
+  moveRadius=Math.max(42,Math.min(innerWidth,innerHeight)*.14);
+  if(moveIndicator){moveIndicator.style.left=e.clientX+'px';moveIndicator.style.top=e.clientY+'px';moveIndicator.classList.add('on');}
+  if(moveKnob) moveKnob.style.transform='translate(0,0)';
+  touchMove.x=0;touchMove.y=0;markLooked();
+  try{canvas.setPointerCapture(e.pointerId);}catch{}
+}
+function updateMoveTouch(e){
+  let dx=e.clientX-moveOX,dy=e.clientY-moveOY;
+  const m=Math.hypot(dx,dy);
+  if(m>moveRadius){dx*=moveRadius/m;dy*=moveRadius/m;}
+  touchMove.x=dx/moveRadius;touchMove.y=dy/moveRadius;
+  if(moveKnob) moveKnob.style.transform=`translate(${dx}px,${dy}px)`;
+}
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('pointerdown',e=>{
   if(!state.started||state.paused||state.over) return;
   if(e.pointerType==='touch'){
+    if(e.clientX<innerWidth*.5){
+      if(moveTouchId!==null) return;
+      startMoveTouch(e);e.preventDefault();return;
+    }
     if(lookTouchId!==null) return;
     lookTouchId=e.pointerId;lookX=e.clientX;lookY=e.clientY;
     try{canvas.setPointerCapture(e.pointerId);}catch{}
@@ -370,18 +541,26 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'){
-    if(e.pointerId!==lookTouchId) return;
-    const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;
-    applyLook(dx,dy,.0048);markLooked();e.preventDefault();
-  } else if(e.pointerId===dragId){
+    if(e.pointerId===moveTouchId){updateMoveTouch(e);e.preventDefault();}
+    else if(e.pointerId===lookTouchId){
+      const dx=e.clientX-lookX,dy=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;
+      applyLook(dx,dy,.0048*settings.touchSens);markLooked();e.preventDefault();
+    }
+    return;
+  }
+  if(e.pointerId===dragId){
     const dx=e.clientX-dragX,dy=e.clientY-dragY;dragX=e.clientX;dragY=e.clientY;
     dragDist+=Math.abs(dx)+Math.abs(dy);
-    if(dragDist>3) applyLook(dx,dy,.0032);
+    if(dragDist>3) applyLook(dx,dy,.0032*settings.mouseSens);
     e.preventDefault();
   }
 });
 function endCanvasPointer(e){
-  if(e.pointerType==='touch'){ if(e.pointerId===lookTouchId) lookTouchId=null; return; }
+  if(e.pointerType==='touch'){
+    if(e.pointerId===moveTouchId) resetMoveTouch();
+    else if(e.pointerId===lookTouchId) lookTouchId=null;
+    return;
+  }
   if(e.pointerId!==dragId) return;
   dragId=null;
   if(e.type==='pointerup'&&dragDist<8&&state.started&&!state.paused&&!state.over){
@@ -394,51 +573,40 @@ function endCanvasPointer(e){
 }
 canvas.addEventListener('pointerup',endCanvasPointer);
 canvas.addEventListener('pointercancel',endCanvasPointer);
+canvas.addEventListener('lostpointercapture',endCanvasPointer);
 
 document.addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
   if(e.repeat) return;
-  if(e.code==='Escape'&&state.started&&!state.over){ if(state.paused) resumeGame(); else pauseGame(); return; }
+  if(e.code==='Escape'&&state.started&&!state.over){
+    if(layoutEditing) exitLayoutEditing();
+    else if(state.paused) resumeGame();
+    else pauseGame();
+    return;
+  }
   if(e.code==='KeyR') startReload();
   if(e.code==='KeyE') interact();
   if(e.code==='Space'&&state.started&&!state.paused&&!state.over){fireHeld=true;fire();}
 });
 document.addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space') fireHeld=false;});
 
-// Joystick (camera-relative movement)
-const stick=$('touch-stick'),stickKnob=stick?.querySelector('.stick-knob');
-let stickId=null;
-function updateStick(dx,dy,r){
-  const lim=Math.min(r.width,r.height)*.31;const m=Math.hypot(dx,dy)||1;const k=m>lim?lim/m:1;const x=dx*k,y=dy*k;
-  touchMove.x=x/lim;touchMove.y=y/lim;
-  if(stickKnob) stickKnob.style.transform=`translate(${x}px,${y}px)`;
-}
-function resetStick(){stickId=null;touchMove.x=0;touchMove.y=0;if(stickKnob) stickKnob.style.transform='translate(0,0)';}
-if(stick){
-  stick.addEventListener('pointerdown',e=>{
-    e.preventDefault();e.stopPropagation();stickId=e.pointerId;try{stick.setPointerCapture(e.pointerId);}catch{}
-    const r=stick.getBoundingClientRect();updateStick(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2),r);
-  });
-  stick.addEventListener('pointermove',e=>{
-    if(e.pointerId!==stickId) return;const r=stick.getBoundingClientRect();
-    updateStick(e.clientX-(r.left+r.width/2),e.clientY-(r.top+r.height/2),r);e.preventDefault();
-  });
-  stick.addEventListener('pointerup',e=>{if(e.pointerId===stickId) resetStick();});
-  stick.addEventListener('pointercancel',e=>{if(e.pointerId===stickId) resetStick();});
-  stick.addEventListener('lostpointercapture',()=>resetStick());
-}
 function bindHold(el,down,up){
   if(!el) return;
-  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{el.setPointerCapture(e.pointerId);}catch{}down();});
+  el.addEventListener('pointerdown',e=>{
+    e.preventDefault();e.stopPropagation();
+    if(layoutEditing) return;
+    try{el.setPointerCapture(e.pointerId);}catch{}
+    down();
+  });
   const end=e=>{if(e)e.preventDefault();up();};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);el.addEventListener('lostpointercapture',()=>up());
 }
 bindHold($('touch-fire'),()=>{ensureAudio();fireHeld=true;fire();},()=>{fireHeld=false;});
-$('touch-reload')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();ensureAudio();startReload();});
+$('touch-reload')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(layoutEditing) return;ensureAudio();startReload();});
 const sprintBtn=$('touch-sprint');
 bindHold(sprintBtn,()=>{touchSprint=true;sprintBtn.classList.add('on');},()=>{touchSprint=false;sprintBtn.classList.remove('on');});
-$('touch-use')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();interact();});
+$('touch-use')?.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(layoutEditing) return;interact();});
 
 // ── Simulation ──────────────────────────────────────────────
 const _fwd=new THREE.Vector3(),_right=new THREE.Vector3(),_mv=new THREE.Vector3();
@@ -602,7 +770,7 @@ function updateEffects(dt){
 function updateCamera(dt){
   const bobY=Math.sin(moveBob)*.028+Math.sin(state.elapsed*1.6)*.006;
   camera.position.set(player.pos.x,1.72+bobY,player.pos.z);
-  const sh=camShake;
+  const sh=camShake*settings.shake/100;
   camera.rotation.x=pitch+Math.sin(state.elapsed*83)*sh*.011+recoil*.008;
   camera.rotation.y=yaw+Math.sin(state.elapsed*71)*sh*.007;
   camera.rotation.z=Math.sin(state.elapsed*59)*sh*.009;
