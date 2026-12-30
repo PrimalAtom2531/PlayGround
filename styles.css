@@ -7,15 +7,18 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #game-shell{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;background:#0b1014}
 #world{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
 .vignette,.film-grain,.blood-spatter{position:absolute;inset:0;pointer-events:none}
-.vignette{z-index:2;background:radial-gradient(ellipse at 50% 44%,transparent 34%,rgba(4,6,8,.26) 76%,rgba(3,5,7,.78) 122%)}
-.blood-spatter{z-index:3;opacity:.5;background:
-  radial-gradient(ellipse 22% 14% at 4% 92%,rgba(86,10,8,.55),transparent 70%),
-  radial-gradient(ellipse 14% 20% at 97% 78%,rgba(86,10,8,.42),transparent 72%),
-  radial-gradient(ellipse 10% 9% at 88% 97%,rgba(104,12,9,.42),transparent 70%),
-  radial-gradient(ellipse 8% 7% at 12% 6%,rgba(92,12,10,.32),transparent 72%),
-  radial-gradient(circle 3px at 93% 66%,rgba(112,14,10,.6),transparent 60%),
-  radial-gradient(circle 2px at 6% 84%,rgba(112,14,10,.55),transparent 60%),
-  radial-gradient(circle 4px at 9% 96%,rgba(112,14,10,.5),transparent 60%);
+.vignette{z-index:2;background:
+  radial-gradient(ellipse at 50% 46%,transparent 36%,rgba(42,5,5,.24) 66%,rgba(26,3,4,.58) 88%,rgba(7,1,2,.94) 122%),
+  radial-gradient(ellipse at 50% 50%,transparent 58%,rgba(104,9,8,.26) 100%);
+  box-shadow:inset 0 0 150px 26px rgba(28,2,2,.5)}
+.blood-spatter{z-index:3;opacity:.46;background:
+  radial-gradient(ellipse 22% 14% at 4% 92%,rgba(78,8,7,.58),transparent 70%),
+  radial-gradient(ellipse 14% 20% at 97% 78%,rgba(78,8,7,.45),transparent 72%),
+  radial-gradient(ellipse 10% 9% at 88% 97%,rgba(96,10,8,.45),transparent 70%),
+  radial-gradient(ellipse 8% 7% at 12% 6%,rgba(84,10,9,.35),transparent 72%),
+  radial-gradient(circle 3px at 93% 66%,rgba(104,12,9,.6),transparent 60%),
+  radial-gradient(circle 2px at 6% 84%,rgba(104,12,9,.55),transparent 60%),
+  radial-gradient(circle 4px at 9% 96%,rgba(104,12,9,.5),transparent 60%);
   mix-blend-mode:multiply}
 .film-grain{z-index:60;opacity:.075;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.91' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.34'/%3E%3C/svg%3E");mix-blend-mode:soft-light;animation:grainShift 1.2s steps(3) infinite}
 @keyframes grainShift{0%{transform:translate(0,0)}33%{transform:translate(-2%,1%)}66%{transform:translate(1%,-2%)}100%{transform:translate(0,0)}}
@@ -28,11 +31,6 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .brand-mark{width:22px;height:22px;border:1px solid #e5b953;color:#e5b953;display:grid;place-items:center;font:800 13px 'Barlow Condensed',sans-serif;line-height:1}
 .top-right{display:flex;align-items:center;gap:7px;color:rgba(236,233,224,.62);font:7.5px 'DM Mono',monospace;letter-spacing:.6px}
 .live-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#d24b39;box-shadow:0 0 8px #d24b39;vertical-align:middle;flex:none}
-.divider{width:1px;height:14px;background:rgba(255,255,255,.16)}
-.top-players{display:flex;align-items:center;gap:4px}
-.mini-avatar{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:#2b2f2c;border:1px solid rgba(244,201,109,.55);font:700 8px 'Barlow Condensed',sans-serif;color:#f4e9cf}
-.mini-avatar.ally{border-color:rgba(140,180,160,.55);color:#d7e6da}
-.top-players>span:last-child{margin-left:3px}
 
 /* ── Intro ───────────────────────────────────────────────── */
 .intro-screen{position:absolute;inset:0;z-index:25;background:
@@ -70,49 +68,37 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 
 /* ── HUD ─────────────────────────────────────────────────── */
 .hud{position:absolute;inset:0;z-index:20;pointer-events:none}
-.mission{position:absolute;top:62px;left:18px;min-width:196px;padding:9px 12px 10px;background:linear-gradient(180deg,rgba(8,10,11,.74),rgba(8,10,11,.36));border:1px solid rgba(255,255,255,.09);border-left:2px solid #d9ac52;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.mission-overline{display:flex;align-items:center;gap:6px;font:7.5px 'DM Mono',monospace;letter-spacing:1.2px;color:#eee2c6;margin-bottom:6px}
-.wave-row{display:flex;align-items:center;gap:9px}
-.wave-num{font:800 28px/1 'Barlow Condensed',sans-serif;color:#f4c96d;letter-spacing:.5px}
-.wave-label{font:6.5px 'DM Mono',monospace;letter-spacing:1.3px;color:rgba(236,233,224,.5);line-height:1.2}
-.wave-status{font:700 12.5px/1.15 'Barlow Condensed',sans-serif;letter-spacing:.9px;color:#f1e8d5}
-.wave-progress{height:3px;margin:8px 0 6px;background:rgba(255,255,255,.12);overflow:hidden}
-.wave-progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#b45832,#f4c96d);transition:width .25s}
-.enemy-count{font:7px 'DM Mono',monospace;letter-spacing:.9px;color:rgba(236,233,224,.62)}
-.enemy-count b{color:#fff;font-weight:500}
 
-.team-panel{position:absolute;top:62px;right:18px;width:200px;padding:9px 11px 8px;background:rgba(8,10,11,.66);border:1px solid rgba(255,255,255,.08);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.team-header{display:flex;justify-content:space-between;font:6.5px 'DM Mono',monospace;letter-spacing:1px;color:rgba(236,233,224,.5);padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08)}
-.team-signal{color:#83b07c}
-.team-member{display:flex;align-items:center;gap:6px;margin:4px 0;font:7px 'DM Mono',monospace;letter-spacing:.4px;color:#e7e1d2}
-.portrait{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:#2b2f2c;border:1px solid rgba(244,201,109,.6);font:700 10px/1 'Barlow Condensed',sans-serif;color:#f4e9cf;flex:none}
-.portrait.ranger{border-color:rgba(140,180,160,.55);color:#d7e6da}
-.portrait.second{border-color:rgba(130,165,195,.55);color:#d5e2ef}
-.member-name{width:74px;white-space:nowrap;overflow:hidden}
-.member-name i{font-style:normal;font-size:6px;color:rgba(236,233,224,.42);margin-left:3px;letter-spacing:.8px}
-.member-health{flex:1;height:4px;background:rgba(255,255,255,.13);overflow:hidden}
-.member-health i{display:block;height:100%;width:100%;background:#d6bd76;transition:width .2s}
-.member-health .ally-health{background:#7d9b8d}
-.team-member b{width:20px;text-align:right;color:#f2ead8;font:500 7.5px 'DM Mono',monospace}
+/* Bottom-left round tally + squad points */
+.squad-hud{position:absolute;left:20px;bottom:18px;display:flex;align-items:flex-end;gap:10px;z-index:22;filter:drop-shadow(0 3px 10px rgba(0,0,0,.65))}
+.tally-marks{display:flex;align-items:flex-end;min-height:56px;flex:none}
+.tally-marks svg{display:block;height:clamp(42px,7.2vh,66px);width:auto;overflow:visible;filter:drop-shadow(0 0 4px rgba(255,48,28,.75)) drop-shadow(0 0 14px rgba(170,10,5,.6))}
+.tally-marks svg path{fill:none;stroke:url(#tallyGrad);stroke-width:5.8;stroke-linecap:round;stroke-linejoin:round}
+.tally-marks svg circle{fill:rgba(224,36,22,.55)}
+.tally-marks.fresh svg{animation:tallyIn .5s ease-out}
+@keyframes tallyIn{0%{opacity:0;filter:brightness(2.6) drop-shadow(0 0 16px rgba(255,70,40,1));transform:scale(1.12) rotate(-1.5deg)}100%{opacity:1;transform:none}}
+.squad-points{display:flex;flex-direction:column;align-items:flex-start;gap:1px;line-height:1;padding-bottom:1px}
+.points-you{display:block;font:400 clamp(32px,4vw,52px)/.88 'Black Ops One','Barlow Condensed',Impact,sans-serif;letter-spacing:1px;color:#e6b345;filter:url(#stencilRough) drop-shadow(0 2px 0 rgba(48,25,0,.9)) drop-shadow(0 0 12px rgba(232,168,46,.28));text-shadow:0 0 1px rgba(255,236,170,.55)}
+.points-ally{display:flex;align-items:baseline;gap:7px;margin-top:2px}
+.points-ally span{font:700 10px 'Barlow Condensed',sans-serif;letter-spacing:1.8px;color:rgba(214,174,88,.72)}
+.points-ally b{font:400 14px/1 'Black Ops One','Barlow Condensed',Impact,sans-serif;letter-spacing:.5px;color:#c99a3a;filter:url(#stencilRough);text-shadow:0 1px 0 rgba(30,16,0,.85)}
 
-.bottom-hud{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:18px;padding:7px 16px 8px;background:linear-gradient(180deg,rgba(8,10,11,.22),rgba(8,10,11,.7));border-top:1px solid rgba(255,255,255,.08);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
-.score-block{display:flex;flex-direction:column;gap:2px}
-.score-block span{font:6.5px 'DM Mono',monospace;letter-spacing:1.2px;color:rgba(236,233,224,.5)}
-.score-block b{font:800 19px/1 'Barlow Condensed',sans-serif;letter-spacing:1.2px;color:#f1e9d8}
-.ammo-block{display:flex;flex-direction:column;align-items:flex-start}
-#weapon-name{font:6.5px 'DM Mono',monospace;letter-spacing:1.2px;color:rgba(236,233,224,.58);margin-bottom:2px}
-.ammo-row{display:flex;align-items:center;gap:5px}
-.weapon-icon{width:30px;height:15px;color:rgba(236,233,224,.72);flex:none}
-#ammo-current{font:900 27px/.9 'Barlow Condensed',sans-serif;color:#f6efe0;letter-spacing:.5px}
-.ammo-slash{font:9px 'DM Mono',monospace;color:rgba(236,233,224,.45)}
-#ammo-reserve{font:700 15px/1 'Barlow Condensed',sans-serif;color:rgba(236,233,224,.7)}
-.ammo-block.low #ammo-current{color:#ff6e52}
-.reload-note{font:6.5px 'DM Mono',monospace;letter-spacing:1px;color:rgba(236,233,224,.55);border:1px solid rgba(255,255,255,.14);padding:3px 6px;margin-left:2px;transition:color .15s,border-color .15s}
+/* Bottom-center ammo counter */
+.bottom-hud{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:flex-end;gap:16px;padding:5px 16px 7px;background:linear-gradient(180deg,rgba(8,10,11,.08),rgba(8,10,11,.58));border-top:1px solid rgba(255,255,255,.06);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.ammo-block{display:flex;flex-direction:column;align-items:center}
+#weapon-name{font:700 9px 'Barlow Condensed',sans-serif;letter-spacing:2.2px;color:rgba(244,238,224,.82);margin-bottom:3px;text-shadow:0 1px 4px rgba(0,0,0,.9)}
+.ammo-row{display:flex;align-items:center;gap:7px}
+.weapon-icon{width:40px;height:20px;color:rgba(244,238,224,.28);flex:none;margin-right:2px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+#ammo-current{font:400 30px/1 'Black Ops One','Barlow Condensed',Impact,sans-serif;color:#f6f1e5;letter-spacing:.5px;filter:url(#stencilRough);text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 10px rgba(255,246,228,.18)}
+.ammo-slash{font:500 15px/1 'DM Mono',monospace;color:rgba(244,238,224,.5);margin:0 -2px}
+#ammo-reserve{font:400 20px/1 'Black Ops One','Barlow Condensed',Impact,sans-serif;color:rgba(244,238,224,.78);letter-spacing:.5px;filter:url(#stencilRough);text-shadow:0 2px 0 rgba(0,0,0,.6)}
+.ammo-block.low #ammo-current{color:#ff5d42;animation:reloadPulse .8s ease-in-out infinite}
+.reload-note{font:6.5px 'DM Mono',monospace;letter-spacing:1px;color:rgba(236,233,224,.5);border:1px solid rgba(255,255,255,.13);padding:3px 6px;margin-left:2px;transition:color .15s,border-color .15s}
 .reload-note.warn{color:#ffcf6a;border-color:rgba(255,207,106,.55);animation:reloadPulse 1s ease-in-out infinite}
 @keyframes reloadPulse{50%{opacity:.45}}
 
-.controls-note{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font:6px 'DM Mono',monospace;letter-spacing:1px;color:rgba(236,233,224,.34);white-space:nowrap}
-.controls-note kbd{font:inherit;color:rgba(236,233,224,.62);border:1px solid rgba(255,255,255,.14);padding:1px 4px;margin:0 2px 0 4px;border-radius:2px}
+.controls-note{position:absolute;left:50%;bottom:1px;transform:translateX(-50%);font:6px 'DM Mono',monospace;letter-spacing:1px;color:rgba(236,233,224,.3);white-space:nowrap}
+.controls-note kbd{font:inherit;color:rgba(236,233,224,.58);border:1px solid rgba(255,255,255,.13);padding:1px 4px;margin:0 2px 0 4px;border-radius:2px}
 
 /* Crosshair */
 .crosshair{--g:5px;position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%);pointer-events:none;z-index:22}
@@ -189,8 +175,7 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .brand-mark{width:19px;height:19px;font-size:11px}
   .brand i{display:none}
   .top-right{gap:3px;font-size:6.5px}
-  #status-label,.top-right>.divider,.top-players>span:last-child{display:none}
-  .mini-avatar{width:15px;height:15px;font-size:7px}
+  #status-label{display:none}
 
   .intro-copy{left:7%;right:7%;top:15%;max-width:none}
   .intro-copy h1{font-size:clamp(52px,15vw,88px);margin:11px 0}
@@ -207,32 +192,22 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .intro-bottom{left:7%;right:7%;bottom:3.5%;font-size:6.2px;gap:8px}
   .bottom-coords{display:none}
 
-  .mission{top:46px;left:9px;min-width:142px;padding:7px 9px 8px}
-  .mission-overline{font-size:6px;letter-spacing:.9px;margin-bottom:4px;gap:4px}
-  .wave-num{font-size:20px}
-  .wave-label{font-size:5.5px}
-  .wave-status{font-size:10px;letter-spacing:.6px}
-  .wave-progress{margin:5px 0 4px;height:2px}
-  .enemy-count{font-size:6px;letter-spacing:.6px}
-
-  .team-panel{top:46px;right:9px;width:136px;padding:6px 7px}
-  .team-header{display:none}
-  .team-member{margin:3px 0;gap:4px;font-size:6px}
-  .portrait{width:14px;height:14px;font-size:8px}
-  .member-name{width:48px;font-size:6px}
-  .member-name i{display:none}
-  .member-health{height:3px}
-  .team-member b{width:15px;font-size:6px}
+  .squad-hud{left:calc(14px + env(safe-area-inset-left));bottom:calc(124px + env(safe-area-inset-bottom));gap:8px}
+  .tally-marks svg{height:40px}
+  .points-you{font-size:30px}
+  .points-ally{gap:5px;margin-top:1px}
+  .points-ally span{font-size:8px;letter-spacing:1.3px}
+  .points-ally b{font-size:11px}
 
   .bottom-hud{left:50%;bottom:calc(9px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:3px 8px 4px;gap:0;background:rgba(8,10,11,.42);border-top:none;align-items:center}
-  .score-block,.reload-note{display:none}
+  .reload-note{display:none}
   .ammo-block{align-items:center}
-  #weapon-name{font-size:5.5px;margin-bottom:1px;letter-spacing:.9px}
+  #weapon-name{font-size:7px;margin-bottom:1px;letter-spacing:1.6px}
   .ammo-row{gap:4px}
-  .weapon-icon{width:21px;height:11px}
-  #ammo-current{font-size:22px}
-  .ammo-slash{font-size:9px}
-  #ammo-reserve{font-size:12px}
+  .weapon-icon{width:26px;height:13px}
+  #ammo-current{font-size:23px}
+  .ammo-slash{font-size:11px}
+  #ammo-reserve{font-size:15px}
 
   .crosshair{--g:4px;width:36px;height:36px}
   .hit-marker{font-size:36px}
@@ -268,7 +243,6 @@ button{font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .intro-copy{top:21%}
   .intro-copy h1{font-size:clamp(52px,6vw,76px)}
   .briefing-card{top:21%}
-  .mission,.team-panel{top:56px}
   .bottom-hud{bottom:14px}
 }
 @media (pointer:coarse){
