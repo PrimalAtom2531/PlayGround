@@ -20,7 +20,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio||1,DPR_CAP));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 scene.add(camera);
 
 const world=createWorld(scene);
@@ -30,7 +30,7 @@ try{
   composer.setPixelRatio(Math.min(devicePixelRatio||1,DPR_CAP));
   composer.setSize(innerWidth,innerHeight);
   composer.addPass(new RenderPass(scene,camera));
-  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.42,.62,.68);
+  bloom=new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.38,.6,.72);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 }catch(e){ console.warn('Post-processing unavailable',e); composer=null; }
@@ -86,7 +86,7 @@ function syncSettingsUi(){
 }
 function applySettings(){
   camera.fov=settings.fov;camera.updateProjectionMatrix();
-  renderer.toneMappingExposure=1.08*(settings.brightness/100);
+  renderer.toneMappingExposure=1.04*(settings.brightness/100);
   setMasterVolume(settings.volume/100);
   touchControls.style.setProperty('--touch-scale',settings.buttonScale/100);
   touchControls.style.setProperty('--touch-opacity',settings.buttonOpacity/100);
