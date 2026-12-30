@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
 import { ensureAudio, sfx, setMasterVolume } from './audio.js';
-import { makeGun, makeZombie, zombieFlashMat, makeAlly, muzzleSmokeTexture } from './entities.js';
+import { makeGun, makeZombie, zombieFlashMat, makeAlly } from './entities.js';
 
 const canvas=document.querySelector('#world');
 const isCoarse=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints||0)>0;
@@ -39,7 +39,7 @@ const $=id=>document.getElementById(id);
 const intro=$('intro'),hud=$('hud'),pauseScreen=$('pause-screen'),gameover=$('gameover'),touchControls=$('touch-controls');
 const CHEST_POS=new THREE.Vector3(-8,0,8), BARRICADE_POS=new THREE.Vector3(0,0,11.2);
 const state={started:false,paused:false,over:false,locked:false,wave:0,score:0,rangerPoints:0,junoPoints:0,health:100,ammo:12,reserve:81,kills:0,shots:0,reloading:false,reloadTime:0,elapsed:0,spawnClock:0,spawnLeft:0,waveTotal:0,invulnerable:0,boxOwned:false,weaponLevel:0,waveBreak:0,brutes:0,looked:false};
-let yaw=0,pitch=0,fireHeld=false,fireCooldown=0,recoil=0,shotFlash=0,drumSpin=0,camShake=0,moveBob=0,bobAmt=0,lastToast=0,pointerLockFailed=false,hitTimer=0,crossHitTimer=0,crossFireTimer=0;
+let yaw=0,pitch=0,fireHeld=false,fireCooldown=0,recoil=0,shotFlash=0,drumSpin=0,camShake=0,moveBob=0,lastToast=0,pointerLockFailed=false,hitTimer=0,crossHitTimer=0,crossFireTimer=0;
 const keys={};const touchMove={x:0,y:0};let touchSprint=false;
 const player={pos:new THREE.Vector3(0,0,5.5),moving:false,sprinting:false};
 const zombies=[];const clock=new THREE.Clock();
@@ -155,6 +155,61 @@ function makeParticles(max,color,size,blending){
 }
 const bloodPS=makeParticles(180,0x8f1713,.11);
 const sparkPS=makeParticles(80,0xffc36b,.075,THREE.AdditiveBlending);
+
+// ── Muzzle smoke puffs ──────────────────────────────────────
+const smokeTex=(()=>{
+  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+  for(let i=0;i<16;i++){
+    const x=48+(Math.random()-.5)*38,y=48+(Math.random()-.5)*38,r=10+Math.random()*26;
+    const gr=g.createRadialGradient(x,y,0,x,y,r);
+    gr.addColorStop(0,`rgba(210,204,194,${.14+Math.random()*.16})`);
+    gr.addColorStop(.55,`rgba(170,163,152,${.06+Math.random()*.08})`);
+    gr.addColorStop(1,'rgba(120,116,110,0)');
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+  }
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+})();
+const muzzleSmoke=[];
+for(let i=0;i<12;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:smokeTex,color:0xd2c8b8,transparent:true,opacity:0,depthWrite:false,fog:false}));
+  sp.visible=false;scene.add(sp);
+  muzzleSmoke.push({sp,life:0,max:.8,vx:0,vy:0,vz:0,rot:0,spin:0,size:.15});
+}
+function spawnMuzzleSmoke(pos,dir){
+  for(let k=0;k<3;k++){
+    let s=muzzleSmoke.find(q=>q.life<=0)||muzzleSmoke[0];
+    s.life=s.max=.72+Math.random()*.28;
+    s.sp.position.copy(pos).addScaledVector(dir,.06+k*.025);
+    const jitter=k===1?1:k===2?-1:0;
+    s.sp.position.x+=(Math.random()-.5)*.035+jitter*.014;
+    s.sp.position.y+=(Math.random()-.5)*.03;
+    s.vx=dir.x*(.2+Math.random()*.24)+(Math.random()-.5)*.14;
+    s.vy=.24+Math.random()*.24+dir.y*.16;
+    s.vz=dir.z*(.2+Math.random()*.24)+(Math.random()-.5)*.14;
+    s.rot=Math.random()*6.28;s.spin=(Math.random()-.5)*1.5;
+    s.size=(.13+Math.random()*.08)*(k===0?1.25:1);
+    s.sp.material.rotation=s.rot;
+    s.sp.scale.setScalar(s.size);
+    s.sp.material.opacity=0;
+    s.sp.visible=true;
+  }
+}
+function updateMuzzleSmoke(dt){
+  for(const s of muzzleSmoke){
+    if(s.life<=0) continue;
+    s.life-=dt;
+    if(s.life<=0){s.sp.visible=false;s.sp.material.opacity=0;continue;}
+    const age=1-s.life/s.max;
+    const damp=Math.exp(-dt*3.4);
+    s.vx*=damp;s.vz*=damp;s.vy=s.vy*Math.exp(-dt*1.2)+.06*dt;
+    s.sp.position.x+=s.vx*dt;s.sp.position.y+=s.vy*dt;s.sp.position.z+=s.vz*dt;
+    s.rot+=s.spin*dt;s.sp.material.rotation=s.rot;
+    const grow=.6+age*3.4;
+    s.sp.scale.setScalar(s.size*grow);
+    const fade=Math.min(1,age*14)*Math.pow(1-age,1.35);
+    s.sp.material.opacity=.56*fade;
+  }
+}
 function spawnParticle(sys,x,y,z,vx,vy,vz,life){
   const i=sys.cursor;sys.cursor=(sys.cursor+1)%sys.max;const p=sys.data[i];
   p.life=life;p.x=x;p.y=y;p.z=z;p.vx=vx;p.vy=vy;p.vz=vz;
@@ -193,47 +248,6 @@ function spawnTracer(a,b){
   const dir=new THREE.Vector3().subVectors(b,a),len=dir.length();if(len<.05) return;
   t.mesh.position.copy(a);t.mesh.quaternion.setFromUnitVectors(Y_AXIS,dir.multiplyScalar(1/len));
   t.mesh.scale.set(1,len,1);t.life=t.max=.11;t.mesh.material.opacity=.95;t.mesh.visible=true;
-}
-
-// ── Muzzle smoke puffs ──────────────────────────────────────
-const smokePuffs=[];
-for(let i=0;i<10;i++){
-  const mat=new THREE.SpriteMaterial({map:muzzleSmokeTexture,color:0xb4b0a5,transparent:true,opacity:0,depthWrite:false});
-  const sp=new THREE.Sprite(mat);sp.visible=false;scene.add(sp);
-  smokePuffs.push({sp,life:0,max:1,opacity:0,start:0,end:1,vx:0,vy:0,vz:0,drag:3,spin:0});
-}
-let smokeCursor=0;
-function spawnMuzzleSmoke(pos,dir){
-  const n=isCoarse?1:2;
-  for(let i=0;i<n;i++){
-    const p=smokePuffs[smokeCursor++%smokePuffs.length];
-    p.max=isCoarse?.42:.5+Math.random()*.2;p.life=p.max;
-    p.opacity=isCoarse?.27:.31+Math.random()*.06;
-    p.start=.13+Math.random()*.05;p.end=.52+Math.random()*.34;
-    const side=(Math.random()-.5)*.42;
-    p.sp.position.set(pos.x+dir.x*.13+side*.34,pos.y+dir.y*.13+.018,pos.z+dir.z*.13+side*.22);
-    p.vx=dir.x*(.75+Math.random()*.5)+side;
-    p.vy=dir.y*(.75+Math.random()*.5)+.25+Math.random()*.18;
-    p.vz=dir.z*(.75+Math.random()*.5)+side*.55;
-    p.drag=2.7+Math.random()*1.4;p.spin=(Math.random()-.5)*1.2;
-    p.sp.material.rotation=Math.random()*Math.PI*2;
-    p.sp.material.opacity=0;p.sp.scale.set(p.start,p.start,1);p.sp.visible=true;
-  }
-}
-function updateMuzzleSmoke(dt){
-  for(const p of smokePuffs){
-    if(p.life<=0) continue;
-    p.life-=dt;
-    if(p.life<=0){p.sp.visible=false;p.sp.material.opacity=0;continue;}
-    const age=1-p.life/p.max;
-    const damp=Math.exp(-p.drag*dt);
-    p.vx*=damp;p.vz*=damp;p.vy=p.vy*damp+.12*dt;
-    p.sp.position.x+=p.vx*dt;p.sp.position.y+=p.vy*dt;p.sp.position.z+=p.vz*dt;
-    const sc=p.start+(p.end-p.start)*(1-Math.pow(1-age,2.2));
-    p.sp.scale.set(sc,sc,1);
-    p.sp.material.rotation+=p.spin*dt;
-    p.sp.material.opacity=p.opacity*Math.min(1,age*10)*Math.pow(1-age,1.7);
-  }
 }
 
 // ── HUD helpers ─────────────────────────────────────────────
@@ -309,16 +323,17 @@ function fire(){
   if(fireCooldown>0) return;
   if(state.ammo<=0){sfx.dry();toast('EMPTY — PRESS R TO RELOAD');startReload();return;}
   ensureAudio();
-  state.ammo--;state.shots++;fireCooldown=.33;recoil=1;shotFlash=.1;drumSpin=1;camShake=Math.min(1.4,camShake+.5);
-  muzzleFlash.visible=true;muzzleFlash.material.rotation=Math.random()*6.28;const fs=.46+Math.random()*.28;muzzleFlash.scale.set(fs,fs,1);muzzleLight.intensity=40;
+  state.ammo--;state.shots++;fireCooldown=.33;recoil=1;shotFlash=.13;drumSpin=1;camShake=Math.min(1.4,camShake+.5);
+  muzzleFlash.visible=true;muzzleFlash.material.rotation=Math.random()*6.28;const fs=.48+Math.random()*.26;muzzleFlash.scale.set(fs,fs,1);muzzleLight.intensity=42;
   sfx.shot();
   const spread=player.sprinting?.022:player.moving?.015:.008;
   camera.updateMatrixWorld(true);
-  const aim=camera.getWorldDirection(new THREE.Vector3());
   const targets=[];for(const z of zombies) if(!z.dead) for(const m of z.hitMeshes) targets.push(m);
   raycaster.setFromCamera(new THREE.Vector2((Math.random()-.5)*spread,(Math.random()-.5)*spread),camera);
   const hits=raycaster.intersectObjects(targets,false);
-  const start=muzzleWorld();let end;
+  const start=muzzleWorld();
+  spawnMuzzleSmoke(start,new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion));
+  let end;
   if(hits.length){
     const hit=hits[0],enemy=hit.object.userData.enemy;end=hit.point.clone();
     if(enemy&&!enemy.dead){
@@ -328,7 +343,6 @@ function fire(){
     }
   } else end=raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction,44);
   spawnTracer(start,end);
-  spawnMuzzleSmoke(start,aim);
   const ch=$('crosshair');ch.classList.add('firing');clearTimeout(crossFireTimer);crossFireTimer=setTimeout(()=>ch.classList.remove('firing'),70);
   updateHud();
 }
@@ -784,8 +798,6 @@ function updateEnemies(dt){
     const z=zombies[i];
     if(z.dead){
       z.deathT+=dt;
-      if(z.eyeGlowMat) z.eyeGlowMat.opacity*=Math.exp(-dt*5.5);
-      z.eyeMat.color.copy(z.eyeBase);
       if(z.deathT<.55){const e=1-Math.pow(1-z.deathT/.55,3);z.tilt.rotation.x=-z.fallSign*e*1.42;}
       if(z.deathT>3.2){const k=Math.min(1,(z.deathT-3.2)/1.1);z.root.position.y=-k*2.2;}
       if(z.deathT>4.5){scene.remove(z.root);zombies.splice(i,1);}
@@ -827,12 +839,10 @@ function updateEnemies(dt){
     z.arms[1].group.rotation.x=Math.sin(walk*.85+1.8)*.13-.05-lunge*.85;
     z.headG.rotation.z=Math.sin(walk*.5)*.07;
     z.headG.rotation.x=Math.sin(walk*1.7)*.05;
-    // flickering ember-bright eyes that cut through the fog
-    const et=state.elapsed;
-    const ef=Math.max(0,Math.min(1.15,.7+.24*Math.sin(et*z.eyeRate+z.eyePhase)+.12*Math.sin(et*z.eyeRate*2.17+z.eyePhase*1.4)+.07*Math.sin(et*z.eyeRate*.47+z.eyePhase*.6)));
-    const edim=z.flash>0?.38:1;
-    z.eyeMat.color.copy(z.eyeBase).multiplyScalar((.95+ef*.4)*edim);
-    z.eyeGlowMat.opacity=(.24+ef*.3)*edim;
+    // flickering orange-yellow eye glow cutting through the fog
+    const ef=Math.max(.38,1.08+.32*Math.sin(state.elapsed*z.eyeRate+z.eyePhase)+.18*Math.sin(state.elapsed*z.eyeRate*2.73+z.eyePhase*1.7));
+    z.eyeMat.color.copy(z.eyeColor).multiplyScalar(1.22*ef);
+    z.eyeGlowMat.opacity=Math.min(1,.5+.5*ef);
   }
   updateAllies(dt);
 
@@ -856,9 +866,10 @@ function updateEffects(dt){
   if(shotFlash>0){
     shotFlash-=dt;
     if(shotFlash<=0){muzzleFlash.visible=false;muzzleLight.intensity=0;}
-    else muzzleLight.intensity=40*Math.min(1,shotFlash/.1);
+    else muzzleLight.intensity=42*Math.min(1,shotFlash/.13);
   }
-  if(recoil>0){recoil*=Math.exp(-dt*15);if(recoil<.002) recoil=0;}
+  if(recoil>0){recoil*=Math.exp(-dt*12.5);if(recoil<.003) recoil=0;}
+  updateMuzzleSmoke(dt);
   if(drumSpin>0){drum.rotation.z-=drumSpin*dt*22;drumSpin=Math.max(0,drumSpin-dt*3.5);}
   if(camShake>0) camShake=Math.max(0,camShake-dt*4.5);
   if(lastToast>0){lastToast-=dt;if(lastToast<=0) $('toast').classList.remove('visible');}
@@ -867,24 +878,24 @@ function updateEffects(dt){
   }
   updateParticles(bloodPS,dt,9.5);
   updateParticles(sparkPS,dt,6);
-  updateMuzzleSmoke(dt);
 }
 
 function updateCamera(dt){
-  const bobTarget=state.started&&!state.paused&&!state.over&&player.moving?1:0;
-  bobAmt+=(bobTarget-bobAmt)*Math.min(1,dt*10);
-  const bobY=Math.sin(moveBob)*.025*bobAmt+Math.sin(state.elapsed*1.6)*.005;
+  const stride=player.moving?1:.16;
+  const bobY=Math.sin(moveBob)*(.032*stride)+Math.sin(state.elapsed*1.6)*.006;
   camera.position.set(player.pos.x,1.72+bobY,player.pos.z);
   const sh=camShake*settings.shake/100;
-  camera.rotation.x=pitch+Math.sin(state.elapsed*83)*sh*.011+recoil*.011;
+  camera.rotation.x=pitch+Math.sin(state.elapsed*83)*sh*.011+recoil*.018;
   camera.rotation.y=yaw+Math.sin(state.elapsed*71)*sh*.007;
-  camera.rotation.z=Math.sin(state.elapsed*59)*sh*.009+Math.sin(moveBob*.5)*.005*bobAmt;
+  camera.rotation.z=Math.sin(state.elapsed*59)*sh*.009;
   const rt=state.reloading?THREE.MathUtils.clamp(1-state.reloadTime/1.35,0,1):0;
   const rl=state.reloading?Math.sin(rt*Math.PI):0;
-  const sway=Math.sin(moveBob*.5)*bobAmt,dip=Math.abs(Math.sin(moveBob))*bobAmt;
-  gunRoot.position.set(sway*.011,-dip*.017-rl*.12+Math.sin(state.elapsed*1.4)*.0018,recoil*.095);
-  gunRoot.rotation.set(recoil*.23+rl*.55,recoil*.03+rl*.32,-recoil*.055-rl*.34-sway*.019);
-  hammer.rotation.x=-recoil*.62;
+  const bobX=Math.sin(moveBob*.5)*.009*stride;
+  const bobWeaponY=Math.abs(Math.sin(moveBob*.5))*.014*stride;
+  const bobRoll=Math.sin(moveBob*.5)*.02*stride;
+  gunRoot.position.set(bobX,-bobWeaponY-rl*.12+recoil*.025,recoil*.13);
+  gunRoot.rotation.set(-recoil*.44+rl*.55,rl*.32+recoil*.05,-rl*.34+bobRoll-recoil*.04);
+  hammer.rotation.x=-recoil*.68;
 }
 
 window.addEventListener('resize',()=>{
