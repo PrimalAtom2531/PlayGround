@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createWorld } from './world.js';
 import { ensureAudio, sfx } from './audio.js';
-import { makeGun, makeZombie, drawZombieBar, zombieFlashMat, makeAlly } from './entities.js';
+import { makeGun, makeZombie, zombieFlashMat, makeAlly } from './entities.js';
 
 const canvas=document.querySelector('#world');
 const isCoarse=matchMedia('(pointer: coarse)').matches||(navigator.maxTouchPoints||0)>0;
@@ -38,7 +38,7 @@ try{
 const $=id=>document.getElementById(id);
 const intro=$('intro'),hud=$('hud'),pauseScreen=$('pause-screen'),gameover=$('gameover');
 const CHEST_POS=new THREE.Vector3(-8,0,8), BARRICADE_POS=new THREE.Vector3(0,0,11.2);
-const state={started:false,paused:false,over:false,locked:false,wave:0,score:0,health:100,ammo:12,reserve:72,kills:0,shots:0,reloading:false,reloadTime:0,elapsed:0,spawnClock:0,spawnLeft:0,waveTotal:0,invulnerable:0,boxOwned:false,weaponLevel:0,waveBreak:0,brutes:0,looked:false};
+const state={started:false,paused:false,over:false,locked:false,wave:0,score:0,rangerPoints:0,junoPoints:0,health:100,ammo:12,reserve:81,kills:0,shots:0,reloading:false,reloadTime:0,elapsed:0,spawnClock:0,spawnLeft:0,waveTotal:0,invulnerable:0,boxOwned:false,weaponLevel:0,waveBreak:0,brutes:0,looked:false};
 let yaw=0,pitch=0,fireHeld=false,fireCooldown=0,recoil=0,shotFlash=0,drumSpin=0,camShake=0,moveBob=0,lastToast=0,pointerLockFailed=false,hitTimer=0,crossHitTimer=0,crossFireTimer=0;
 const keys={};const touchMove={x:0,y:0};let touchSprint=false;
 const player={pos:new THREE.Vector3(0,0,5.5),moving:false,sprinting:false};
@@ -104,18 +104,42 @@ function spawnTracer(a,b){
 // ── HUD helpers ─────────────────────────────────────────────
 function toast(text){const el=$('toast');el.textContent=text;el.classList.add('visible');lastToast=2.4;}
 function banner(text){const el=$('wave-banner');el.textContent=text;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');}
+function renderTally(wave){
+  const el=$('tally-marks');
+  if(el._wave===wave) return;
+  const first=el._wave===undefined;
+  el._wave=wave;
+  if(wave<=0){el.innerHTML='';return;}
+  const groups=Math.ceil(wave/5),groupW=44,gap=8,pad=4,h=62;
+  const lastN=wave-(groups-1)*5;
+  const lastW=lastN>=5?groupW:lastN*9.5+8;
+  const width=pad*2+(groups-1)*(groupW+gap)+lastW;
+  const paths=[],specks=[];
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  for(let g=0;g<groups;g++){
+    const ox=pad+g*(groupW+gap);
+    const n=Math.min(5,wave-g*5);
+    const verticals=n>=5?4:n;
+    for(let v=0;v<verticals;v++){
+      const x=ox+7+v*9.5+rnd(-1.4,1.4);
+      const y1=rnd(6,10),y2=rnd(50,56);
+      const x2=x+rnd(-1.8,1.8),cx=x+rnd(-2.6,2.6),cy=(y1+y2)/2+rnd(-2,2);
+      paths.push(`<path d="M${x.toFixed(1)} ${y1.toFixed(1)} Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}"/>`);
+    }
+    if(n>=5) paths.push(`<path d="M${(ox+2).toFixed(1)} ${rnd(45,49).toFixed(1)} Q${(ox+21).toFixed(1)} ${rnd(33,38).toFixed(1)} ${(ox+42).toFixed(1)} ${rnd(8,13).toFixed(1)}"/>`);
+    const gw=n>=5?groupW:lastW;
+    for(let s=0;s<5;s++) specks.push(`<circle cx="${(ox+rnd(2,Math.max(4,gw-2))).toFixed(1)}" cy="${rnd(6,h-4).toFixed(1)}" r="${rnd(.35,.9).toFixed(2)}" opacity="${rnd(.25,.6).toFixed(2)}"/>`);
+  }
+  el.innerHTML=`<svg viewBox="0 0 ${width} ${h}" role="img" aria-label="Round ${wave} tally marks"><g filter="url(#chalkRough)">${paths.join('')}${specks.join('')}</g></svg>`;
+  if(!first){el.classList.remove('fresh');void el.offsetWidth;el.classList.add('fresh');}
+}
 function updateHud(){
-  $('wave-number').textContent=String(state.wave).padStart(2,'0');
-  $('score-value').textContent=String(state.score).padStart(6,'0');
+  $('score-value').textContent=String(state.score);
+  $('ranger-points').textContent=String(state.rangerPoints);
+  $('juno-points').textContent=String(state.junoPoints);
+  renderTally(state.wave);
   $('ammo-current').textContent=String(state.ammo).padStart(3,'0');
   $('ammo-reserve').textContent=String(state.reserve).padStart(3,'0');
-  $('health-value').textContent=Math.ceil(state.health);
-  $('health-bar').style.width=`${Math.max(0,state.health)}%`;
-  let alive=0;for(const z of zombies) if(!z.dead) alive++;
-  const left=state.spawnLeft+alive;
-  $('enemy-count').innerHTML=`HOSTILES <b>${String(left).padStart(2,'0')}</b> REMAINING`;
-  $('wave-progress').style.width=`${state.waveTotal?Math.min(100,100*(state.waveTotal-left)/state.waveTotal):0}%`;
-  $('wave-status').textContent=left?'THEY\'RE COMING':'AREA CLEAR';
   $('ammo-current').closest('.ammo-block').classList.toggle('low',state.ammo<=3);
   $('reload-note').classList.toggle('warn',state.ammo<=3||state.reloading);
 }
@@ -171,13 +195,12 @@ function fire(){
   const ch=$('crosshair');ch.classList.add('firing');clearTimeout(crossFireTimer);crossFireTimer=setTimeout(()=>ch.classList.remove('firing'),70);
   updateHud();
 }
-function applyDamage(z,dmg,headshot,point,dir,byPlayer){
+function applyDamage(z,dmg,headshot,point,dir,byPlayer,allyIndex=-1){
   if(z.dead) return;
   const killedBefore=z.hp-dmg<=0;
   z.hp-=dmg;z.flash=.11;
   z.tilt.traverse(o=>{if(o.isMesh) o.material=zombieFlashMat;});
   z.knockX+=dir.x*(z.type==='brute'?.18:.55);z.knockZ+=dir.z*(z.type==='brute'?.18:.55);
-  z.bar.visible=true;drawZombieBar(z);
   if(byPlayer){
     burstBlood(point,dir,headshot?26:14);
     burstSparks(point,headshot?6:3);
@@ -185,15 +208,19 @@ function applyDamage(z,dmg,headshot,point,dir,byPlayer){
     showDamageNumber(point,dmg,headshot,killedBefore);
     state.score+=headshot?20:10;
     if(killedBefore) sfx.kill(); else sfx.hit(headshot);
-  }
-  if(killedBefore) killZombie(z,byPlayer);
-  if(byPlayer) updateHud();
+  } else if(allyIndex===0) state.rangerPoints+=headshot?20:10;
+  else if(allyIndex===1) state.junoPoints+=headshot?20:10;
+  if(killedBefore) killZombie(z,byPlayer,allyIndex);
+  if(byPlayer||allyIndex>=0) updateHud();
 }
-function killZombie(z,byPlayer){
+function killZombie(z,byPlayer,allyIndex=-1){
   if(z.dead) return;
-  z.dead=true;z.alive=false;z.deathT=0;z.bar.visible=false;z.hp=0;
+  z.dead=true;z.alive=false;z.deathT=0;z.hp=0;
   z.tilt.traverse(o=>{if(o.isMesh&&o.userData.baseMat) o.material=o.userData.baseMat;});
-  state.kills++;state.score+=byPlayer?90:40;
+  state.kills++;
+  if(byPlayer) state.score+=90;
+  else if(allyIndex===0) state.rangerPoints+=40;
+  else if(allyIndex===1) state.junoPoints+=40;
   if(byPlayer){const p=new THREE.Vector3(z.root.position.x,1.3*z.scale,z.root.position.z);burstBlood(p,new THREE.Vector3(0,1,0),18);}
   updateHud();
 }
@@ -208,7 +235,7 @@ function damagePlayer(amount){
 // ── Waves, interactions & game flow ─────────────────────────
 function startWave(){
   state.wave++;state.spawnLeft=Math.min(24,5+state.wave*2);state.waveTotal=state.spawnLeft;state.spawnClock=.35;state.brutes=0;state.waveBreak=0;
-  banner(`WAVE ${String(state.wave).padStart(2,'0')} — HOLD THE LINE`);sfx.wave();updateHud();
+  banner(`ROUND ${String(state.wave).padStart(2,'0')} — HOLD THE LINE`);sfx.wave();updateHud();
 }
 function chooseType(wave){
   const r=Math.random();
@@ -283,7 +310,7 @@ function resumeGame(){
 function gameOver(){
   if(state.over) return;
   state.over=true;state.paused=true;fireHeld=false;document.exitPointerLock?.();
-  $('final-score').textContent=`YOUR SQUAD HELD OUT FOR ${state.wave} WAVE${state.wave===1?'':'S'} • ${String(state.score).padStart(6,'0')} POINTS`;
+  $('final-score').textContent=`YOUR SQUAD HELD OUT FOR ${state.wave} ROUND${state.wave===1?'':'S'} • ${String(state.score).padStart(6,'0')} POINTS`;
   gameover.classList.remove('hidden');syncUi();
 }
 function syncUi(){
@@ -477,7 +504,7 @@ function updateAllies(dt){
         spawnTracer(start,end);
         a.flash.visible=true;a.flash.material.rotation=Math.random()*6.28;a.flashLife=.06;sfx.ally();
         const dir=new THREE.Vector3(best.root.position.x-a.root.position.x,0,best.root.position.z-a.root.position.z).normalize();
-        applyDamage(best,20+Math.round(Math.random()*8),false,end,dir,false);
+        applyDamage(best,20+Math.round(Math.random()*8),false,end,dir,false,i);
       }
     } else {
       a.root.rotation.y=Math.atan2(fx,fz)+(i?.22:-.22);

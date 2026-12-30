@@ -8,7 +8,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=Black+Ops+One&family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
   <script type="importmap">
     {"imports":{
@@ -24,9 +24,33 @@
     <div class="blood-spatter"></div>
     <div class="film-grain"></div>
 
+    <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+      <defs>
+        <filter id="chalkRough" x="-25%" y="-25%" width="150%" height="150%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.78" numOctaves="3" seed="4" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="3" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+          <feTurbulence type="fractalNoise" baseFrequency="1.35" numOctaves="2" seed="9" result="g"/>
+          <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.9 -0.44" result="m"/>
+          <feComposite in="rough" in2="m" operator="in"/>
+        </filter>
+        <filter id="stencilRough" x="-12%" y="-12%" width="124%" height="124%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.36" numOctaves="2" seed="2" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.25" xChannelSelector="R" yChannelSelector="G" result="rough"/>
+          <feTurbulence type="fractalNoise" baseFrequency="1.15" numOctaves="2" seed="7" result="g"/>
+          <feColorMatrix in="g" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1.75 -0.34" result="m"/>
+          <feComposite in="rough" in2="m" operator="in"/>
+        </filter>
+        <linearGradient id="tallyGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#ff4b33"/>
+          <stop offset=".52" stop-color="#d61f13"/>
+          <stop offset="1" stop-color="#9a0c07"/>
+        </linearGradient>
+      </defs>
+    </svg>
+
     <header class="topbar">
       <div class="brand"><span class="brand-mark">M</span><span>MIDNIGHT <b>MIDWAY</b></span><i>CO-OP SURVIVAL</i></div>
-      <div class="top-right"><span class="live-dot"></span><span id="status-label">NIGHT SHIFT // 01:13 AM</span><span class="divider"></span><span class="top-players"><span class="mini-avatar">Y</span><span class="mini-avatar ally">R</span><span class="mini-avatar ally">J</span><span>3 IN SQUAD</span></span></div>
+      <div class="top-right"><span class="live-dot"></span><span id="status-label">NIGHT SHIFT // 01:13 AM</span></div>
     </header>
 
     <section id="intro" class="intro-screen">
@@ -47,17 +71,19 @@
         <div class="report-line"><span>SUPPORT</span><b>2 RANGERS ON SITE</b></div>
         <div class="briefing-foot"><span class="signal-bars"><i></i><i></i><i></i><i></i></span> RADIO SIGNAL: WEAK</div>
       </aside>
-      <div class="intro-bottom"><span>WAVE <b>01</b></span><span class="bottom-line"></span><span>BLACKWATER AMUSEMENTS <b>EST. 1924</b></span><span class="bottom-coords">34° 05' 12.8" N &nbsp; 118° 14' 31.2" W</span></div>
+      <div class="intro-bottom"><span>ROUND <b>01</b></span><span class="bottom-line"></span><span>BLACKWATER AMUSEMENTS <b>EST. 1924</b></span><span class="bottom-coords">34° 05' 12.8" N &nbsp; 118° 14' 31.2" W</span></div>
     </section>
 
     <section id="hud" class="hud hidden" aria-live="polite">
       <div id="damage-layer" class="damage-layer"></div>
 
-      <div class="mission">
-        <div class="mission-overline"><span class="live-dot"></span> SURVIVE THE NIGHT</div>
-        <div class="wave-row"><span class="wave-num" id="wave-number">01</span><div><div class="wave-label">WAVE</div><div id="wave-status" class="wave-status">THEY'RE COMING</div></div></div>
-        <div class="wave-progress"><span id="wave-progress"></span></div>
-        <div id="enemy-count" class="enemy-count">HOSTILES <b>06</b> REMAINING</div>
+      <div class="squad-hud">
+        <div id="tally-marks" class="tally-marks" aria-label="Round tally"></div>
+        <div class="squad-points">
+          <b class="points-you" id="score-value">0</b>
+          <div class="points-ally"><span>RANGER</span><b id="ranger-points">0</b></div>
+          <div class="points-ally"><span>JUNO</span><b id="juno-points">0</b></div>
+        </div>
       </div>
 
       <div class="crosshair" id="crosshair"><i></i><i></i><i></i><i></i><span></span></div>
@@ -66,20 +92,12 @@
       <div id="wave-banner" class="wave-banner"></div>
       <div id="toast" class="toast"></div>
 
-      <div class="team-panel">
-        <div class="team-header"><span>SQUAD // 03</span><span class="team-signal">● CONNECTED</span></div>
-        <div class="team-member"><span class="portrait you">Y</span><span class="member-name">YOU <i>POINT</i></span><span class="member-health"><i id="health-bar"></i></span><b id="health-value">100</b></div>
-        <div class="team-member"><span class="portrait ranger">R</span><span class="member-name">RANGER <i>ASSAULT</i></span><span class="member-health"><i class="ally-health"></i></span><b>100</b></div>
-        <div class="team-member"><span class="portrait ranger second">J</span><span class="member-name">JUNO <i>MEDIC</i></span><span class="member-health"><i class="ally-health"></i></span><b>100</b></div>
-      </div>
-
       <div class="bottom-hud">
-        <div class="score-block"><span>SCORE</span><b id="score-value">000000</b></div>
         <div class="ammo-block">
           <span id="weapon-name">M1917 REVOLVER</span>
           <div class="ammo-row">
             <svg class="weapon-icon" viewBox="0 0 64 32" aria-hidden="true"><path d="M4 10h30l4-4h18v7h-8l-3 5H30l-2 5H18l2-5h-6l-3 8H4l4-11H4z" fill="currentColor"/></svg>
-            <b id="ammo-current">012</b><span class="ammo-slash">/</span><span id="ammo-reserve">072</span>
+            <b id="ammo-current">012</b><span class="ammo-slash">/</span><span id="ammo-reserve">081</span>
           </div>
         </div>
         <div class="reload-note" id="reload-note">[ R ] RELOAD</div>

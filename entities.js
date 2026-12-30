@@ -127,33 +127,17 @@ export function makeZombie(scene, type, wave){
     legs.push(leg);
   }
 
-  // health bar sprite
-  const barCanvas=document.createElement('canvas');barCanvas.width=96;barCanvas.height=14;
-  const barTex=new THREE.CanvasTexture(barCanvas);barTex.colorSpace=THREE.SRGBColorSpace;
-  const bar=new THREE.Sprite(new THREE.SpriteMaterial({map:barTex,transparent:true,depthWrite:false}));
-  bar.position.set(0,2.38,0);bar.scale.set(.98,.145,1);bar.visible=false;root.add(bar);
-
   const enemy = {
     root,tilt,body,arms,legs,headG,type,scale:sc,hp:cfg.hp,maxHp:cfg.hp,
     speed:(cfg.speed[0]+Math.random()*(cfg.speed[1]-cfg.speed[0]))*(1+Math.min(.25,wave*.025)),
     damage:Math.round(cfg.dmg[0]+Math.random()*(cfg.dmg[1]-cfg.dmg[0])),
     alive:true,dead:false,deathT:0,fallSign:Math.random()<.5?1:-1,attack:0,attackAnim:0,
-    phase:Math.random()*7,flash:0,knockX:0,knockZ:0,bar,barCanvas,barTex,barCtx:barCanvas.getContext('2d'),
-    hitMeshes:[],walkRate:type==='runner'?11:type==='brute'?4.8:6.5,barDrawn:false
+    phase:Math.random()*7,flash:0,knockX:0,knockZ:0,
+    hitMeshes:[],walkRate:type==='runner'?11:type==='brute'?4.8:6.5
   };
   body.traverse(o=>{ if(o.isMesh){ o.userData.enemy=enemy; o.userData.part='body'; o.userData.baseMat=o.material; enemy.hitMeshes.push(o); } });
   headG.traverse(o=>{ if(o.isMesh) o.userData.part='head'; });
   return enemy;
-}
-
-export function drawZombieBar(e){
-  const g=e.barCtx; g.clearRect(0,0,96,14);
-  g.fillStyle='rgba(6,8,9,.85)'; g.fillRect(0,0,96,14);
-  g.strokeStyle='rgba(255,255,255,.42)'; g.lineWidth=2; g.strokeRect(1,1,94,12);
-  const r=Math.max(0,e.hp/e.maxHp);
-  g.fillStyle=r>.5?'#e8c56a':r>.25?'#e8873f':'#e14a37';
-  g.fillRect(3,3,Math.round(90*r),8);
-  e.barTex.needsUpdate=true;
 }
 
 export function makeAlly(scene, name, index, FLASH){
