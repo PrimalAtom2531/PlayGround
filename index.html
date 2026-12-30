@@ -104,19 +104,66 @@
       </div>
 
       <div class="controls-note"><kbd>W A S D</kbd> MOVE <kbd>MOUSE</kbd> LOOK <kbd>CLICK</kbd> FIRE <kbd>R</kbd> RELOAD <kbd>E</kbd> INTERACT</div>
-      <div id="look-hint" class="look-hint hidden"><span>◉</span> DRAG TO LOOK</div>
+      <div id="look-hint" class="look-hint hidden"><span>◉</span> LEFT MOVE • RIGHT LOOK</div>
       <div id="damage-flash" class="damage-flash"></div>
+      <button id="pause-button" class="pause-button hidden" aria-label="Pause game" title="Pause">II</button>
     </section>
 
-    <section id="pause-screen" class="modal-screen hidden"><div class="modal-card"><div class="eyebrow">BLACKWATER COUNTY // NIGHT 01</div><h2>TAKE A<br><em>BREATHER.</em></h2><p>THE MIDWAY IS STILL OUT THERE.</p><button id="resume-button" class="play-button"><span>BACK TO THE FIGHT</span><b>→</b></button><div class="pause-controls">WASD TO MOVE <span>•</span> MOUSE / DRAG TO AIM <span>•</span> CLICK TO FIRE</div></div></section>
+    <section id="pause-screen" class="modal-screen hidden">
+      <div class="modal-card pause-card">
+        <div class="pause-header">
+          <div>
+            <div class="eyebrow">PAUSED // BLACKWATER COUNTY</div>
+            <h2>TAKE A<br><em>BREATHER.</em></h2>
+          </div>
+          <button id="resume-button" class="play-button"><span>RESUME</span><b>→</b></button>
+        </div>
+        <div class="pause-tabs" role="tablist" aria-label="Pause menu">
+          <button class="pause-tab active" id="tab-settings" data-tab="settings" role="tab" aria-selected="true">SETTINGS</button>
+          <button class="pause-tab" id="tab-controls" data-tab="controls" role="tab" aria-selected="false">CONTROLS</button>
+        </div>
+        <div id="pane-settings" class="pause-pane">
+          <div class="setting-row"><label for="set-touch-sens">TOUCH LOOK SENSITIVITY</label><input id="set-touch-sens" type="range" min="30" max="200" step="5" value="100" /><output id="out-touch-sens">1.00×</output></div>
+          <div class="setting-row"><label for="set-mouse-sens">MOUSE SENSITIVITY</label><input id="set-mouse-sens" type="range" min="30" max="200" step="5" value="100" /><output id="out-mouse-sens">1.00×</output></div>
+          <div class="setting-row toggle-row"><label for="set-invert">INVERT Y-AXIS</label><input id="set-invert" type="checkbox" /></div>
+          <div class="setting-row"><label for="set-fov">FIELD OF VIEW</label><input id="set-fov" type="range" min="60" max="95" step="1" value="75" /><output id="out-fov">75°</output></div>
+          <div class="setting-row"><label for="set-brightness">BRIGHTNESS</label><input id="set-brightness" type="range" min="70" max="140" step="1" value="100" /><output id="out-brightness">100%</output></div>
+          <div class="setting-row"><label for="set-shake">SCREEN SHAKE</label><input id="set-shake" type="range" min="0" max="100" step="5" value="100" /><output id="out-shake">100%</output></div>
+          <div class="setting-row"><label for="set-volume">MASTER VOLUME</label><input id="set-volume" type="range" min="0" max="100" step="5" value="100" /><output id="out-volume">100%</output></div>
+          <div class="pause-actions"><button id="reset-settings-button" class="ghost-button">RESET SETTINGS</button></div>
+        </div>
+        <div id="pane-controls" class="pause-pane hidden">
+          <div class="control-guide">
+            <div><b>LEFT SIDE</b><span>HOLD + DRAG TO MOVE</span></div>
+            <div><b>RIGHT SIDE</b><span>HOLD + DRAG TO LOOK</span></div>
+          </div>
+          <div class="setting-row"><label for="set-btn-scale">BUTTON SIZE</label><input id="set-btn-scale" type="range" min="80" max="130" step="5" value="100" /><output id="out-btn-scale">100%</output></div>
+          <div class="setting-row"><label for="set-btn-opacity">BUTTON OPACITY</label><input id="set-btn-opacity" type="range" min="40" max="100" step="5" value="90" /><output id="out-btn-opacity">90%</output></div>
+          <div class="pause-actions">
+            <button id="move-controls-button" class="play-button"><span>MOVE CONTROLS</span><b>✥</b></button>
+            <button id="reset-layout-button" class="ghost-button">RESET POSITIONS</button>
+          </div>
+        </div>
+        <div class="pause-controls" id="pause-controls-note">WASD TO MOVE <span>•</span> MOUSE / DRAG TO AIM <span>•</span> CLICK TO FIRE</div>
+      </div>
+    </section>
     <section id="gameover" class="modal-screen hidden"><div class="modal-card gameover-card"><div class="eyebrow">SQUAD WIPED // BLACKWATER COUNTY</div><h2>THE SHOW<br><em>IS OVER.</em></h2><p id="final-score">YOUR SQUAD HELD OUT FOR 0 WAVES.</p><button id="restart-button" class="play-button"><span>RUN IT BACK</span><b>↻</b></button></div></section>
 
     <div class="touch-controls" id="touch-controls">
-      <div class="touch-stick" id="touch-stick"><div class="stick-knob"></div><span>MOVE</span></div>
+      <div class="move-touch-indicator" id="move-indicator" aria-hidden="true"><div class="move-touch-knob"></div></div>
       <button class="touch-action fire-touch" id="touch-fire" aria-label="Fire">FIRE</button>
       <button class="touch-action reload-touch" id="touch-reload" aria-label="Reload">↻<small>RELOAD</small></button>
       <button class="touch-action sprint-touch" id="touch-sprint" aria-label="Sprint">RUN</button>
       <button class="touch-action use-touch hidden" id="touch-use" aria-label="Use">E</button>
+    </div>
+    <div id="layout-overlay" class="layout-overlay hidden" aria-hidden="true">
+      <div class="layout-zone"><span>MOVE ZONE</span><small>HOLD + DRAG</small></div>
+      <div class="layout-zone"><span>LOOK ZONE</span><small>HOLD + DRAG</small></div>
+    </div>
+    <div id="layout-toolbar" class="layout-toolbar hidden">
+      <span>DRAG CONTROLS TO REPOSITION</span>
+      <button id="layout-reset" class="ghost-button">RESET</button>
+      <button id="layout-done" class="play-button small"><span>DONE</span><b>✓</b></button>
     </div>
     <div class="start-tip hidden" id="start-tip">CLICK TO LOCK AIM • DRAG TO LOOK <span>ESC TO PAUSE</span></div>
   </div>

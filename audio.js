@@ -2,6 +2,7 @@ let ctx = null;
 let master = null;
 let noiseBuf = null;
 let enabled = true;
+let volume = 1;
 
 export function ensureAudio(){
   try{
@@ -9,7 +10,7 @@ export function ensureAudio(){
       const AC = window.AudioContext || window.webkitAudioContext;
       if(!AC) return;
       ctx = new AC();
-      master = ctx.createGain(); master.gain.value = .5; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = .5 * volume; master.connect(ctx.destination);
       const len = Math.floor(ctx.sampleRate * 1.2);
       noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noiseBuf.getChannelData(0);
@@ -19,6 +20,10 @@ export function ensureAudio(){
   }catch(e){ ctx = null; }
 }
 export function setAudioEnabled(v){ enabled = v; }
+export function setMasterVolume(v){
+  volume = Math.max(0, Math.min(1, Number(v) || 0));
+  if(master) master.gain.value = .5 * volume;
+}
 
 function noise(dur, freq, q, gain, type='lowpass', freqEnd){
   if(!ctx || !master || !enabled) return;
